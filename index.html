@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>German Practice</title>
+<meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#2f86d6">
 <link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="German"><meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -182,6 +183,10 @@ footer p{flex:1 1 100%;margin:0 0 4px}
 .set.plain{border:0;border-top:2px solid var(--line);border-radius:0;margin:0;padding:4px 0 14px}
 .tile.fixed{background:var(--oksoft);border-color:var(--ok);cursor:default;color:var(--ink)}
 .typein.acct{font-size:16px;margin-top:8px;padding:12px 14px}
+.gate{min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:var(--bsoft)}
+.gcard{width:min(100%,400px);text-align:center;background:var(--bg);border-radius:24px;padding:22px 20px 18px;box-shadow:0 10px 30px rgb(0 0 0/.08)}
+.gcard h1{font-size:clamp(28px,7vw,36px);font-weight:900;margin-top:4px}.gsub{color:var(--mut);margin:8px 0 14px}.gsub.small{font-size:14px;margin:12px 0 0}
+.gcard .btn{margin-top:14px}.gmsg{min-height:1.5em;margin:10px 0 0;color:var(--badd);font-size:15px}
 .hint{background:var(--oksoft);border-radius:12px;padding:8px 14px;font-size:15px;margin:-8px 0 16px}
 </style>
 
@@ -382,7 +387,8 @@ function store(){try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}}
 function save(){P.t=Date.now();store();queueSync()}
 store();
 /* ---------- account sync: progress follows the signed-in Claude account to any computer ---------- */
-const LOCAL_ONLY=['voice','pron','lis','snd'];let REF=null,SB=null,SBUSER=null,SYNCOK='Saved to your Claude account. Open the same link on another computer to carry on.',SYNC='',syncTimer=null,writing=false,again=false;
+const LOCAL_ONLY=['voice','pron','lis','snd'];const GATE=!!(window.SUPA&&window.SUPA.url&&window.SUPA.key);
+let REF=null,SB=null,SBUSER=null,SYNCOK='Saved to your Claude account. Open the same link on another computer to carry on.',SYNC='',syncTimer=null,writing=false,again=false;
 function cloudCopy(){const d={};for(const k in P)if(!LOCAL_ONLY.includes(k))d[k]=P[k];return d}
 function setSync(t){SYNC=t;const e=document.getElementById('syncmsg');if(e)e.textContent=t;const d=document.getElementById('syncdot');if(d)d.hidden=!REF}
 function queueSync(){if(!REF)return;clearTimeout(syncTimer);syncTimer=setTimeout(pushCloud,1200)}
@@ -397,16 +403,17 @@ function applyCloud(c){const newer=(c.t||0)>(P.t||0);
  if(newer){P.mx=c.mx||{};P.all=!!c.all}
  P.t=Math.max(P.t||0,c.t||0);store()}
 /* Supabase (website version): used when config.js holds a project URL and key */
-async function startSupabase(){const c=window.SUPA;if(!c||!c.url||!c.key||!window.supabase)return false;
+async function startSupabase(){const c=window.SUPA;if(!c||!c.url||!c.key)return false;
+ if(!window.supabase){gate('offline');return true}
  try{SB=window.supabase.createClient(c.url,c.key,{auth:{persistSession:true,autoRefreshToken:true}});
   SYNCOK='Saved to your account. Sign in on the phone or another computer with the same email to carry on.';
-  const {data}=await SB.auth.getSession();
-  if(data&&data.session)await afterLogin(data.session.user);else{setSync('Not signed in yet. Sign in above so progress saves on every device.');if(!L)home(true)}}
- catch(e){setSync('Could not reach the progress database. Progress is saved on this device.')}
+  const {data}=await Promise.race([SB.auth.getSession(),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),8000))]);
+  if(data&&data.session)await afterLogin(data.session.user);else gate('form')}
+ catch(e){gate('form','Could not connect. Check the internet connection and try again.')}
  return true}
 async function afterLogin(u){SBUSER=u;
  const {data,error}=await SB.from('progress').select('data').eq('user_id',u.id).maybeSingle();
- if(error){setSync('Signed in, but the progress table could not be read. Check the setup SQL was run.');REF=null;if(!L)home(true);return}
+ if(error){setSync('Signed in, but progress could not be loaded right now (no internet?). It is saved on this device and will sync next time.');REF=null;if(!L)home(true);return}
  if(data&&data.data)applyCloud(data.data);
  REF={set:async v=>{const {error}=await SB.from('progress').upsert({user_id:SBUSER.id,data:JSON.parse(v.json),updated_at:new Date().toISOString()});if(error)throw error}};
  await pushCloud();if(!L)home(true)}
@@ -446,7 +453,7 @@ const canSay=()=>TTS&&VO.length>0&&P.pron;
 function say(t,slow){if(!TTS||!VO.length)return;try{const v=voice(),u=new SpeechSynthesisUtterance(t.replace(/\s*…\s*/g,' '));u.voice=v;u.lang=v.lang;u.rate=slow?.6:.85;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 const spk=(t,cls='')=>canSay()?`<button class="spk ${cls}" data-say="${esc(t)}" aria-label="Hear it">${I.spk}</button>`:'';
 loadVoices();
-if(TTS){try{speechSynthesis.onvoiceschanged=()=>{const b=VO.length;loadVoices();if(!L&&VO.length!==b)home(true)}}catch(e){}}
+if(TTS){try{speechSynthesis.onvoiceschanged=()=>{const b=VO.length;loadVoices();if(!L&&VO.length!==b&&(!GATE||SBUSER))home(true)}}catch(e){}}
 let AC=null;
 function tone(ok){if(!P.snd)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime;(ok?[523.25,783.99]:[196]).forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain(),s=t+i*.09;o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(ok?.08:.06,s+.03);g.gain.exponentialRampToValueAtTime(.0001,s+(ok?.4:.3));o.connect(g).connect(AC.destination);o.start(s);o.stop(s+.45)})}catch(e){}}
 
@@ -502,6 +509,21 @@ function menuHTML(){return `<div class="menu ${MENU?'open':''}" id="menu"><div c
  <textarea id="paste" rows="3" placeholder="Paste a progress code from another device here" aria-label="Paste progress code"></textarea><button class="btn alt wide" id="imp">Load this progress</button><p class="note" id="impmsg">${flash}</p></section>
  <section class="set plain"><h3>Sound settings</h3>${setHTML()}</section>
  <section><h3>Circles</h3><button class="ghost" id="unl">${P.all?'Lock circles again':'Unlock all circles'}</button><button class="ghost" id="rst">Reset progress</button></section></div></div>`}
+function gate(state,msg){L=null;MENU=false;bar.className='bar hide';bar.innerHTML='';
+ app.innerHTML=`<div class="gate"><div class="gcard">${HERO[0]}<h1>German Practice</h1>
+ ${state==='loading'?'<p class="gsub">Checking sign-in…</p>':state==='offline'?`<p class="gsub">Can't reach the sign-in service right now. Check the internet connection, then try again.</p>
+ <button class="btn wide" id="greload">Try again</button><button class="btn alt wide" id="goff">Practise without signing in</button><p class="gsub small">Practice without signing in saves on this device only. It's added to the account next time you sign in here.</p>`:`<p class="gsub">Sign in to start. Your progress saves to your account, so it follows you on every device.</p>
+ <form id="gform" autocomplete="on" novalidate><input class="typein acct" id="gem" type="email" autocomplete="username" placeholder="Email" aria-label="Email">
+ <input class="typein acct" id="gpw" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
+ <button class="btn wide" id="glogin" type="submit">Sign in</button></form><p class="gmsg" id="gmsg" role="alert">${msg?esc(msg):''}</p>
+ <p class="gsub small">No account? Ask a parent to set one up.</p>`}</div></div>`;
+ window.scrollTo(0,0);const f=$('#gform');if(f)f.addEventListener('submit',ev=>{ev.preventDefault();doLogin()})}
+function doLogin(){const em=$('#gem').value.trim(),pw=$('#gpw').value,m=$('#gmsg'),btn=$('#glogin');
+ if(!em||!pw){m.textContent='Type your email and password.';return}
+ m.textContent='Signing in…';btn.disabled=true;
+ SB.auth.signInWithPassword({email:em,password:pw}).then(({data,error})=>{btn.disabled=false;
+  if(error){m.textContent=/invalid login/i.test(error.message)?'That email or password is not right. Try again.':error.message;return}
+  m.textContent='';afterLogin(data.user)}).catch(()=>{btn.disabled=false;m.textContent='Could not connect. Check the internet connection and try again.'})}
 function acctHTML(){if(!SB)return '';
  if(SBUSER)return `<section><h3>Account</h3><p class="note">Signed in as <b>${esc(SBUSER.email||'')}</b>. Progress saves to the account by itself.</p><button class="ghost" id="logout">Sign out</button></section>`;
  return `<section><h3>Account</h3><p class="note">Sign in with the same email and password on the phone and the computer, and progress follows him everywhere.</p>
@@ -541,7 +563,9 @@ app.addEventListener('click',e=>{
    (b.id==='login'?SB.auth.signInWithPassword({email:em,password:pw}):SB.auth.signUp({email:em,password:pw})).then(({data,error})=>{
     if(error){m.textContent=error.message;return}
     if(data&&data.session)afterLogin(data.user);else m.textContent='Account created. Check the email inbox to confirm it, then sign in here.'});return}
-  case 'logout':SB.auth.signOut().finally(()=>{SBUSER=null;REF=null;setSync('Signed out. Progress stays on this device.');home(true)});return;
+  case 'greload':location.reload();return;
+  case 'goff':home();return;
+  case 'logout':SB.auth.signOut().finally(()=>{SBUSER=null;REF=null;setSync('');gate('form','Signed out.')});return;
   case 'unl':P.all=!P.all;save();home(true);return;
   case 'rst':if(!resetArm){resetArm=true;b.textContent='Tap again to wipe all progress';setTimeout(()=>{resetArm=false;if(b.isConnected)b.textContent='Reset progress'},4000);return}
    P=Object.assign({},P,{xp:0,cr:{},days:[],mx:{},sc:{},all:false});save();resetArm=false;MENU=false;home();return;
@@ -663,7 +687,7 @@ addEventListener('keydown',e=>{if(!L||!L.q)return;const inInput=document.activeE
  if(e.key==='Enter'){if(answered&&$('#cont')){e.preventDefault();cont()}else if(isReady){e.preventDefault();check()}return}
  if(!answered&&!inInput&&/^[1-4]$/.test(e.key)){const b=app.querySelector(`.opts .opt[data-i="${e.key-1}"]`);if(b)b.click()}});
 
-home();
+if(GATE)gate('loading');else home();
 startSync();
 
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});

@@ -1,5 +1,5 @@
 // Offline support: the app opens without internet; updates arrive on the next launch.
-const CACHE = 'german-practice-v1';
+const CACHE = 'german-practice-v2';
 const SHELL = ['./', './index.html', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
