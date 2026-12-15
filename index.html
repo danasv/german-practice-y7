@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>German Practice</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#2f86d6">
+<link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="German"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a cheerful, patient coach for an 11-year-old; short words, big friendly buttons
+   IDEA: the SB6 vocab sheet turned into a game path, one bubble per box on the sheet
+   PICTURE: the winding lesson path; inside a lesson the question card is the picture
+   COLOUR and TYPE: the sheet's own sky blue and rose pink, green/red feedback; Nunito, rounded
+   LAYOUT: one 640px column, stats on top, check bar fixed at the bottom like the real apps */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111827);--ink:light-dark(#1f2937,#f1f5f9);--mut:light-dark(#6b7280,#9ca3af);--line:light-dark(#e5e7eb,#334155);--card:light-dark(#fff,#1b2536);--blue:#2f86d6;--blued:#1d64a8;--bsoft:light-dark(#dcecfb,#17304f);--pink:#e25c87;--pinkd:#b23a62;--psoft:light-dark(#fde4ec,#41192a);--ok:#3a9d23;--okd:#2b7a18;--oksoft:light-dark(#dff5d3,#163a10);--bad:#e0383e;--badd:#b4242a;--badsoft:light-dark(#ffe1e1,#461517);--gold:#f5a623;--goldd:#c47f0a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:700 17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+h1,h2{line-height:1.1;text-wrap:balance;margin:0}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+svg{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:2px solid var(--line)}
+.topin{display:flex;gap:18px;align-items:center;min-height:58px}
+.stat{display:inline-flex;align-items:center;gap:6px;font-weight:900;font-size:18px}.stat svg{width:26px;height:26px}
+.ghost{margin-left:auto;background:none;border:2px solid var(--line);border-radius:12px;min-height:44px;padding:0 14px;font-size:15px;color:var(--mut)}
+.hero{background:var(--bsoft);padding:22px 0 26px;text-align:center}
+.hero-pic{width:min(100%,380px);margin:0 auto 8px;height:auto}
+.hero-pic text{fill:currentColor;font:800 17px Nunito,sans-serif}
+.hero h1{font-size:clamp(32px,7vw,46px);font-weight:900}
+.hero p{margin:8px auto 0;max-width:30em;color:var(--mut)}
+.mist{display:flex;flex-direction:column;align-items:flex-start;width:100%;margin:22px 0 0;padding:14px 18px;border:2px solid var(--pink);border-bottom-width:5px;border-radius:18px;background:var(--psoft);text-align:left}
+.mist b{font-size:18px}.mist span{color:var(--mut);font-size:15px}
+.path{list-style:none;margin:26px 0 0;padding:0;display:flex;flex-direction:column;align-items:center;gap:22px}
+.node{display:flex;flex-direction:column;align-items:center;transform:translateX(var(--x));text-align:center;max-width:220px}
+.dot{width:78px;height:78px;border-radius:50%;border:0;display:grid;place-items:center;font-size:28px;font-weight:900;color:#fff;background:var(--blue);box-shadow:0 7px 0 var(--blued)}
+.dot svg{width:34px;height:34px}
+.dot.pink{background:var(--pink);box-shadow:0 7px 0 var(--pinkd)}.dot.gold{background:var(--gold);box-shadow:0 7px 0 var(--goldd)}
+.dot:active{transform:translateY(5px);box-shadow:0 2px 0 var(--blued)}
+.dot.locked{background:var(--line);box-shadow:0 7px 0 color-mix(in srgb,var(--line),#000 18%);color:var(--mut);cursor:default}
+.dot.next{animation:bob 1.6s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6px)}}
+.lab{margin-top:12px;line-height:1.25}.lab b{display:block;font-size:17px}.lab span{font-size:14px;color:var(--mut)}
+.lab em{display:block;font-style:normal;font-size:13px;color:var(--goldd);margin-top:2px}
+footer{margin:40px 0 30px;padding-top:18px;border-top:2px solid var(--line);display:flex;flex-wrap:wrap;gap:10px;align-items:center;color:var(--mut);font-size:14px}
+footer p{flex:1 1 100%;margin:0 0 4px}
+</style>
+
+<style>
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 26px;border:0;border-radius:16px;background:var(--blue);color:#fff;font-weight:900;font-size:17px;box-shadow:0 4px 0 var(--blued)}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--blued)}
+.btn[disabled]{background:var(--line);color:var(--mut);box-shadow:0 4px 0 color-mix(in srgb,var(--line),#000 18%);cursor:default;transform:none}
+.btn.g{background:var(--ok);box-shadow:0 4px 0 var(--okd)}.btn.r{background:var(--bad);box-shadow:0 4px 0 var(--badd)}
+.btn.alt{background:var(--card);color:var(--blue);border:2px solid var(--line);box-shadow:0 4px 0 var(--line)}
+.wide{width:100%}
+.ltop{display:flex;align-items:center;gap:14px;min-height:64px;position:sticky;top:0;background:var(--bg);z-index:5}
+.x{background:none;border:0;width:44px;height:44px;display:grid;place-items:center;color:var(--mut)}.x svg{width:24px;height:24px}
+.prog{flex:1;height:16px;border-radius:99px;background:var(--line);overflow:hidden}
+.prog i{display:block;height:100%;background:var(--ok);border-radius:99px;transition:width .4s;box-shadow:inset 0 -5px 0 rgb(0 0 0/.1)}
+.hearts{color:var(--bad)}
+.q{padding-top:10px;padding-bottom:150px}
+.q.lock .opt,.q.lock .tile,.q.lock input,.q.lock .uml{pointer-events:none}
+.kicker{margin:0 0 4px;color:var(--mut);font-size:15px}
+.new{display:inline-block;color:#8b3dd6;font-size:14px;font-weight:900;margin-bottom:6px}
+.ask{font-size:clamp(24px,5vw,30px);font-weight:900;margin-bottom:20px}
+.say{display:flex;align-items:center;gap:14px;margin:0 0 24px;padding:16px 18px;border:2px solid var(--line);border-radius:18px}
+.de{font-size:clamp(22px,5vw,28px);font-weight:900}
+.en{font-size:clamp(22px,5vw,28px);font-weight:900;margin:0 0 24px;padding:16px 18px;border:2px solid var(--line);border-radius:18px}
+.spk{flex:none;width:44px;height:44px;border:0;border-radius:12px;background:var(--blue);color:#fff;display:grid;place-items:center;box-shadow:0 3px 0 var(--blued)}
+.spk svg{width:24px;height:24px}
+.spk.big{width:58px;height:58px;border-radius:16px}.spk.big svg{width:32px;height:32px}
+.listen{display:flex;gap:14px;justify-content:center;margin:6px 0 28px}
+.listen .spk.huge{width:110px;height:110px;border-radius:26px;box-shadow:0 6px 0 var(--blued)}.listen .spk.huge svg{width:56px;height:56px}
+.listen .slow{align-self:flex-end;background:var(--bsoft);color:var(--blue);box-shadow:0 3px 0 color-mix(in srgb,var(--bsoft),#000 15%);font-size:13px;width:auto;padding:0 12px}
+.opts{display:grid;gap:12px}
+.opt{display:flex;align-items:center;gap:14px;text-align:left;min-height:58px;padding:10px 16px;border:2px solid var(--line);border-bottom-width:5px;border-radius:16px;background:var(--card);font-size:18px}
+.opt kbd{flex:none;width:28px;height:28px;border:2px solid var(--line);border-radius:8px;display:grid;place-items:center;font:800 14px Nunito,sans-serif;color:var(--mut)}
+.opt.sel{border-color:var(--blue);background:var(--bsoft);color:var(--blued)}
+.opt.right{border-color:var(--ok);background:var(--oksoft)}.opt.wrong{border-color:var(--bad);background:var(--badsoft)}
+:root[data-theme=dark] .opt.sel{color:#cfe6ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .opt.sel{color:#cfe6ff}}
+.typein{width:100%;font:800 20px Nunito,sans-serif;padding:14px 16px;border:2px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink)}
+.umls{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.uml{min-width:48px;min-height:44px;border:2px solid var(--line);border-bottom-width:4px;border-radius:12px;background:var(--card);font-size:19px}
+.line{min-height:66px;border-bottom:2px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start;padding:6px 0 10px;margin-bottom:22px;background:repeating-linear-gradient(transparent 0 62px,var(--line) 62px 64px)}
+.bank{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.tile{min-height:48px;padding:6px 14px;border:2px solid var(--line);border-bottom-width:4px;border-radius:12px;background:var(--card);font-size:18px}
+.tile.used{color:transparent;background:var(--line);border-color:var(--line)}
+.match{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.match .col{display:grid;gap:12px}
+.match .opt{justify-content:center;text-align:center;font-size:17px}
+.opt.done{opacity:.35;border-color:var(--line);background:var(--card)}
+.opt.shake{border-color:var(--bad);background:var(--badsoft);animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.tip{background:var(--bsoft);border-radius:18px;padding:14px 18px;margin:16px 0}
+.words{list-style:none;padding:0;margin:0 0 24px;display:grid;gap:8px}
+.words li{display:flex;align-items:center;gap:12px;padding:8px 10px;border:2px solid var(--line);border-radius:14px}
+.words b{font-size:18px}.words span{color:var(--mut);margin-left:auto;text-align:right;font-size:15px}
+.words .spk{width:40px;height:40px}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:6;border-top:2px solid var(--line);background:var(--bg);padding:16px 0 calc(16px + env(safe-area-inset-bottom))}
+.bar.hide{display:none}
+.bar.ok{background:var(--oksoft);border-color:transparent}.bar.bad{background:var(--badsoft);border-color:transparent}
+.barin{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.msg{flex:1 1 240px}.msg b{font-size:22px;font-weight:900}.msg p{margin:2px 0 0;font-size:16px}
+.ok .msg b{color:var(--okd)}.bad .msg b{color:var(--badd)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .ok .msg b{color:#8fe07a}:root:not([data-theme=light]) .bad .msg b{color:#ff9a9e}}
+:root[data-theme=dark] .ok .msg b{color:#8fe07a}:root[data-theme=dark] .bad .msg b{color:#ff9a9e}
+.barin .btn{min-width:150px}
+@media(max-width:600px){.barin .btn{flex:1 1 100%}}
+.end{text-align:center;padding-top:30px}
+.burst{width:150px;height:150px;margin:0 auto 10px;animation:pop .6s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{from{transform:scale(.3);opacity:0}}
+.end h2{font-size:clamp(30px,7vw,40px);font-weight:900}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:24px 0}
+.tiles div{border:2px solid var(--gold);border-radius:16px;overflow:hidden}
+.tiles small{display:block;background:var(--gold);color:#fff;font-weight:900;font-size:13px;padding:4px}
+.tiles b{display:block;font-size:24px;padding:10px 4px}
+.end .btn{margin-top:10px}
+</style>
+
+<style>
+.ringwrap{position:relative;width:100px;height:100px;display:grid;place-items:center}
+.ring{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ring circle{fill:none;stroke-width:7}.ring .rbg{stroke:var(--line)}.ring .rfg{stroke:var(--gold);stroke-linecap:round;transition:stroke-dasharray .5s}
+.dot{width:74px;height:74px}
+.set{margin:26px 0 0;border:2px solid var(--line);border-radius:18px;padding:0 16px}
+.set summary{cursor:pointer;min-height:52px;display:flex;align-items:center;font-weight:900;list-style:none}
+.set summary::after{content:'+';margin-left:auto;font-size:22px;color:var(--mut)}.set[open] summary::after{content:'–'}
+.set .row{display:flex;gap:12px;align-items:center;min-height:44px;font-size:16px}
+.set .row input{width:22px;height:22px;accent-color:var(--blue);flex:none}
+.set .field{display:grid;gap:6px;margin:8px 0;font-size:15px;color:var(--mut)}
+.set select{font:700 16px Nunito,sans-serif;padding:10px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);min-height:44px}
+.set .ghost{margin:4px 0 10px}
+.warn{background:var(--psoft);border-radius:12px;padding:10px 14px;font-size:15px}
+.set p.note{font-size:14px;color:var(--mut);margin:4px 0 12px}
+.pills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:16px 0}
+.pill{border:2px solid var(--line);border-bottom-width:4px;border-radius:14px;background:var(--card);padding:8px 4px;text-align:center;line-height:1.2;min-height:64px}
+.pill b{display:block;font-size:15px}.pill small{display:block;font-size:12.5px;color:var(--mut)}
+.pill.done{border-color:var(--gold)}.pill.on{border-color:var(--blue);background:var(--bsoft)}
+.pill[disabled]{opacity:.45;cursor:default}
+.plan{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px}
+.plan span{background:var(--bsoft);border-radius:99px;padding:4px 12px;font-size:14px}
+.plan span.p2{background:var(--psoft)}
+.part{display:inline-block;font-size:14px;font-weight:900;padding:2px 10px;border-radius:99px;background:var(--bsoft);color:var(--blued);margin-bottom:8px}
+.part.p2{background:var(--psoft);color:var(--pinkd)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .part{color:#cfe6ff}:root:not([data-theme=light]) .part.p2{color:#ffc7d8}}
+:root[data-theme=dark] .part{color:#cfe6ff}:root[data-theme=dark] .part.p2{color:#ffc7d8}
+.gap{display:inline-block;min-width:4.5em;border-bottom:3px solid var(--blue);color:transparent}
+.sub{color:var(--mut);margin:-12px 0 18px;font-size:16px}
+.ex{list-style:none;padding:0;margin:0 0 22px;display:grid;gap:6px}
+.ex li{font-size:15px;color:var(--mut)}.ex b{color:var(--ink)}
+.barin .spk{flex:none}
+</style>
+
+<style>
+.cloud{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--ok)}.cloud svg{width:20px;height:20px}.cloud[hidden]{display:none}
+@media(max-width:400px){.cloud span{display:none}}
+.menub{display:inline-flex;gap:6px;align-items:center;color:var(--ink)}.menub svg{width:22px;height:22px}
+.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:440px;margin:0 auto 14px}
+.tab{border:2px solid var(--line);border-bottom-width:4px;border-radius:14px;background:var(--card);padding:8px 6px;line-height:1.25;min-height:56px}
+.tab b{display:block;font-size:16px}.tab small{color:var(--mut);font-size:13px}
+.tab.on{border-color:var(--blue);background:var(--bg)}
+.dot.red{background:var(--bad);box-shadow:0 7px 0 var(--badd)}
+.dot.red[disabled]{background:var(--ok);box-shadow:0 7px 0 var(--okd);color:#fff;cursor:default}
+.menu{position:fixed;inset:0;z-index:30;background:rgb(0 0 0/.45);display:none}
+.menu.open{display:block}
+.sheet{position:absolute;right:0;top:0;bottom:0;width:min(440px,100%);background:var(--bg);overflow-y:auto;padding:8px 18px 40px;box-shadow:-8px 0 30px rgb(0 0 0/.25)}
+.mhead{display:flex;align-items:center;justify-content:space-between;min-height:58px}
+.sheet h2{font-size:28px;font-weight:900}.sheet h3{font-size:19px;margin:16px 0 4px}
+.sheet section{border-top:2px solid var(--line);padding:4px 0 14px}
+.sheet textarea{width:100%;font:600 14px/1.4 ui-monospace,Menlo,monospace;padding:10px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);margin:10px 0 2px;resize:vertical;word-break:break-all}
+.sheet .btn{margin-top:8px}
+.sheet .note{font-size:14px;color:var(--mut);margin:4px 0}
+.sheet .ghost{margin:8px 8px 0 0}
+.set.plain{border:0;border-top:2px solid var(--line);border-radius:0;margin:0;padding:4px 0 14px}
+.tile.fixed{background:var(--oksoft);border-color:var(--ok);cursor:default;color:var(--ink)}
+.typein.acct{font-size:16px;margin-top:8px;padding:12px 14px}
+.hint{background:var(--oksoft);border-radius:12px;padding:8px 14px;font-size:15px;margin:-8px 0 16px}
+</style>
+
+<div id="app"></div>
+<div id="bar" class="bar hide"></div>
+
+<script>
+{
+const U1=[
+{t:'Family & friends',s:'Mein Papa, meine Oma…',tip:'Use <b>mein</b> for boys and men (Papa, Bruder, Opa, Freund) and <b>meine</b> for girls and women (Mama, Schwester, Oma, Freundin).',w:[
+['Mein Papa','My dad'],['Meine Mama','My mum'],['Mein älterer Bruder','My older brother'],['Mein jüngerer Bruder','My younger brother'],['Meine ältere Schwester','My older sister'],['Meine jüngere Schwester','My younger sister'],['Mein Opa','My grandad'],['Meine Oma','My grandma'],['Mein bester Freund','My best friend (boy)'],['Meine beste Freundin','My best friend (girl)']],
+ss:[['[Mein Papa] ist groß.','My dad is tall.'],['[Meine Mama] ist klein.','My mum is small.'],['[Mein älterer Bruder] ist groß.','My older brother is tall.'],['[Mein jüngerer Bruder] ist klein.','My younger brother is small.'],['[Meine ältere Schwester] ist schlank.','My older sister is slim.'],['[Meine jüngere Schwester] ist hübsch.','My younger sister is pretty.'],['[Mein Opa] ist stark.','My grandad is strong.'],['[Meine Oma] ist klein.','My grandma is small.'],['[Mein bester Freund] ist groß.','My best friend (boy) is tall.'],['[Meine beste Freundin] ist hübsch.','My best friend (girl) is pretty.'],['[Mein Opa] ist dünn.','My grandad is thin.'],['[Meine Oma] ist stark.','My grandma is strong.']]},
+{t:'Body & looks',s:'groß, klein, schlank…',tip:'Describing words go at the end: <i>Mein Opa ist <b>klein</b>.</i> After <b>ist</b>, <b>bin</b> or <b>sind</b> they need no ending.',w:[
+['groß','tall'],['klein','small'],['dick','fat'],['pummelig','chubby'],['schlank','slim'],['dünn','thin'],['gut aussehend','good-looking'],['muskulös','muscular'],['hübsch','pretty'],['stark','strong']],
+ss:[['Ich bin [groß].','I am tall.'],['Mein Bruder ist [klein].','My brother is small.'],['Mein Opa ist [dick].','My grandad is fat.'],['Mein jüngerer Bruder ist [pummelig].','My younger brother is chubby.'],['Meine Mama ist [schlank].','My mum is slim.'],['Meine Schwester ist [dünn].','My sister is thin.'],['Mein Papa ist [gut aussehend].','My dad is good-looking.'],['Mein bester Freund ist [muskulös].','My best friend (boy) is muscular.'],['Meine beste Freundin ist [hübsch].','My best friend (girl) is pretty.'],['Meine Oma ist [stark].','My grandma is strong.'],['Ich bin schlank und [stark].','I am slim and strong.'],['Wir sind [groß].','We are tall.']]},
+{t:'I am, I have',s:'ich bin, ich habe, er hat…',tip:'<b>bin / sind / ist</b> (am, are, is) describe you: <i>Ich bin groß.</i> <b>habe / hat / haben</b> (have, has) go with hair and eyes: <i>Ich habe blaue Augen.</i> <b>war</b> and <b>hatte</b> are the past: was, had.',w:[
+['ich bin','I am'],['wir sind','we are'],['ist','is'],['ich habe','I have'],['wir haben','we have'],['er hat','he has'],['sie hat','she has'],['ich hatte','I had'],['Als ich jünger war, war ich','When I was younger, I was','n'],['aber jetzt bin ich','but now I am','n'],['und','and']],
+ss:[['[Ich bin] groß.','I am tall.'],['[Wir sind] klein.','We are small.'],['Mein Papa [ist] stark.','My dad is strong.'],['[Ich habe] blaue Augen.','I have blue eyes.'],['[Wir haben] braune Haare.','We have brown hair.'],['[Er hat] kurze Haare.','He has short hair.'],['[Sie hat] lange Haare.','She has long hair.'],['[Ich hatte] blonde Haare.','I had blond hair.'],['[Als ich jünger war, war ich] klein.','When I was younger, I was small.'],['Als ich jünger war, war ich dünn, [aber jetzt bin ich] stark.','When I was younger, I was thin, but now I am strong.'],['Ich bin groß [und] schlank.','I am tall and slim.'],['Meine Mama [ist] hübsch.','My mum is pretty.']]},
+{t:'How much?',s:'sehr, ziemlich, zu…',tip:'These little words go just <b>before</b> the describing word: <i>Ich bin <b>sehr</b> groß.</i> Watch out: <b>ganz</b> also means very!',w:[
+['extrem','extremely'],['wirklich','really'],['sehr','very'],['ziemlich','quite'],['relativ','relatively'],['ganz','very'],['etwas','somewhat'],['zu','too'],['nicht so','not so'],['nicht sehr','not very'],['ein bisschen zu','a bit too'],['gar nicht','not at all']],
+ss:[['Ich bin [sehr] groß.','I am very tall.'],['Mein Papa ist [extrem] stark.','My dad is extremely strong.'],['Meine Schwester ist [wirklich] hübsch.','My sister is really pretty.'],['Mein Bruder ist [ziemlich] klein.','My brother is quite small.'],['Meine Oma ist [relativ] schlank.','My grandma is relatively slim.'],['Wir sind [ganz] groß.','We are very tall.'],['Mein Opa ist [etwas] pummelig.','My grandad is somewhat chubby.'],['Ich bin [zu] dünn.','I am too thin.'],['Mein Freund ist [nicht so] groß.','My friend is not so tall.'],['Meine Mama ist [nicht sehr] groß.','My mum is not very tall.'],['Mein Bruder ist [ein bisschen zu] klein.','My brother is a bit too small.'],['Ich bin [gar nicht] dick.','I am not at all fat.']]},
+{t:'Hair style',s:'kurze, lange, lockige…',tip:'<b>Haare</b> (hair) is plural in German, so the describing word ends in <b>-e</b>: <i>kurze Haare, lockige Haare.</i>',w:[
+['Haare','hair'],['kurze','short'],['lange','long'],['mittellange','mid-length'],['glatte','straight'],['lockige','curly'],['gewellte','wavy']],
+ss:[['Ich habe [kurze] Haare.','I have short hair.'],['Meine Mama hat [lange] Haare.','My mum has long hair.'],['Mein Bruder hat [mittellange] Haare.','My brother has mid-length hair.'],['Meine Schwester hat [glatte] Haare.','My sister has straight hair.'],['Ich habe [lockige] Haare.','I have curly hair.'],['Mein Freund hat [gewellte] Haare.','My friend has wavy hair.'],['Er hat kurze [Haare].','He has short hair.'],['Sie hat lange [lockige] Haare.','She has long curly hair.'],['Ich hatte [lange] Haare.','I had long hair.'],['Meine Oma hat kurze [gewellte] Haare.','My grandma has short wavy hair.'],['Wir haben [glatte] Haare.','We have straight hair.'],['Mein Opa hat sehr [kurze] Haare.','My grandad has very short hair.']]},
+{t:'Hair colour',s:'schwarze, blonde, rote…',tip:'<b>hell</b> means light and <b>dunkel</b> means dark: <i>hellbraune</i> = light-brown, <i>dunkelbraune</i> = dark-brown. Length comes before colour: <i>lange blonde Haare.</i>',w:[
+['schwarze','black'],['braune','brown'],['hellbraune','light-brown'],['dunkelbraune','dark-brown'],['rote','red'],['blonde','blond'],['graue','grey']],
+ss:[['Ich habe [schwarze] Haare.','I have black hair.'],['Mein Papa hat [braune] Haare.','My dad has brown hair.'],['Meine Mama hat [hellbraune] Haare.','My mum has light-brown hair.'],['Mein Bruder hat [dunkelbraune] Haare.','My brother has dark-brown hair.'],['Meine Schwester hat [rote] Haare.','My sister has red hair.'],['Meine beste Freundin hat [blonde] Haare.','My best friend (girl) has blond hair.'],['Mein Opa hat [graue] Haare.','My grandad has grey hair.'],['Ich habe kurze [blonde] Haare.','I have short blond hair.'],['Sie hat lange [rote] Haare.','She has long red hair.'],['Er hat lockige [schwarze] Haare.','He has curly black hair.'],['Meine Oma hat kurze [graue] Haare.','My grandma has short grey hair.'],['Ich hatte [hellbraune] Haare.','I had light-brown hair.']]},
+{t:'Eyes',s:'blaue, grüne, bläuliche…',tip:'<b>Augen</b> means eyes. Add <b>-lich</b> to make "-ish", and an umlaut pops up: <i>blau → bläuliche, braun → bräunliche, grau → gräuliche.</i>',w:[
+['Augen','eyes'],['blaue','blue'],['grüne','green'],['braune','brown'],['graue','grey'],['bläuliche','blue-ish'],['grünliche','green-ish'],['bräunliche','brown-ish'],['gräuliche','grey-ish']],
+ss:[['Ich habe [blaue] Augen.','I have blue eyes.'],['Meine Mama hat [grüne] Augen.','My mum has green eyes.'],['Mein Papa hat [braune] Augen.','My dad has brown eyes.'],['Mein Opa hat [graue] Augen.','My grandad has grey eyes.'],['Meine Schwester hat [bläuliche] Augen.','My sister has blue-ish eyes.'],['Mein Bruder hat [grünliche] Augen.','My brother has green-ish eyes.'],['Ich habe [bräunliche] Augen.','I have brown-ish eyes.'],['Meine Oma hat [gräuliche] Augen.','My grandma has grey-ish eyes.'],['Er hat blaue [Augen].','He has blue eyes.'],['Ich habe kurze Haare und [grüne] Augen.','I have short hair and green eyes.'],['Sie hat blonde Haare und [blaue] Augen.','She has blond hair and blue eyes.'],['Wir haben [braune] Augen.','We have brown eyes.']]},
+{t:'I look like…',s:'Brille, Sommersprossen, aussehen',tip:'<b>aussehen</b> (to look like) splits in two: <i>Ich <b>sehe</b> wie mein Papa <b>aus</b>.</i> The <b>aus</b> jumps to the end of that part of the sentence!',w:[
+['Sommersprossen','freckles'],['eine Brille','glasses'],['Ich sehe wie … aus','I look like …','n'],['Ich sah früher wie … aus','I used to look like …','n'],['denn wir haben beide','because we both have','n'],['denn wir hatten beide','because we both had','n'],['beide','both'],['denn','because']],
+ss:[['Ich habe [Sommersprossen].','I have freckles.'],['Mein Opa hat [eine Brille].','My grandad has glasses.'],['Ich sehe wie mein Papa aus.','I look like my dad.'],['Ich sehe wie meine Mama aus.','I look like my mum.'],['Ich sah früher wie mein Opa aus.','I used to look like my grandad.'],['Ich sehe wie mein Papa aus, [denn wir haben beide] blaue Augen.','I look like my dad because we both have blue eyes.'],['Ich sehe wie meine Mama aus, [denn wir haben beide] lockige Haare.','I look like my mum because we both have curly hair.'],['Ich sah früher wie meine Oma aus, [denn wir hatten beide] rote Haare.','I used to look like my grandma because we both had red hair.'],['Sie hat rote Haare und [Sommersprossen].','She has red hair and freckles.'],['Ich habe [eine Brille] und kurze Haare.','I have glasses and short hair.'],['Wir haben [beide] grüne Augen.','We both have green eyes.'],['Ich sehe wie mein Bruder aus, [denn] wir haben beide Sommersprossen.','I look like my brother because we both have freckles.']]},
+{t:'Put it all together',s:'Long sentences, all topics',all:1,tog:1,tip:'Now everything mixes: people, looks, hair, eyes and <i>aussehen</i>. Take your time with the word order.'},
+{t:'Big test',s:'Everything on the sheet',all:1,test:1,tip:'Words and sentences from the whole sheet. Show what you know!'}
+];
+const BIG=[
+['Ich bin ziemlich groß.','I am quite tall.'],
+['Als ich jünger war, war ich klein, aber jetzt bin ich groß.','When I was younger, I was small, but now I am tall.'],
+['Mein Papa ist sehr stark.','My dad is very strong.'],
+['Meine Mama ist relativ klein.','My mum is relatively small.'],
+['Mein älterer Bruder ist zu dünn.','My older brother is too thin.'],
+['Meine Oma ist gar nicht dick.','My grandma is not at all fat.'],
+['Ich habe kurze braune Haare.','I have short brown hair.'],
+['Ich habe lange lockige Haare und blaue Augen.','I have long curly hair and blue eyes.'],
+['Er hat glatte blonde Haare und grüne Augen.','He has straight blond hair and green eyes.'],
+['Sie hat rote Haare und Sommersprossen.','She has red hair and freckles.'],
+['Mein Opa hat graue Haare und eine Brille.','My grandad has grey hair and glasses.'],
+['Ich hatte gewellte Haare.','I had wavy hair.'],
+['Meine jüngere Schwester ist ein bisschen zu klein.','My younger sister is a bit too small.'],
+['Ich sehe wie mein Papa aus, denn wir haben beide blaue Augen.','I look like my dad because we both have blue eyes.'],
+['Ich sah früher wie meine Mama aus, denn wir hatten beide lockige Haare.','I used to look like my mum because we both had curly hair.'],
+['Meine beste Freundin ist wirklich hübsch.','My best friend (girl) is really pretty.'],
+['Mein bester Freund ist extrem muskulös.','My best friend (boy) is extremely muscular.'],
+['Wir sind ganz schlank.','We are very slim.'],
+['Mein jüngerer Bruder hat mittellange dunkelbraune Haare.','My younger brother has mid-length dark-brown hair.'],
+['Ich habe bräunliche Augen.','I have brown-ish eyes.'],
+['Sie hat hellbraune Haare und gräuliche Augen.','She has light-brown hair and grey-ish eyes.'],
+['Mein Papa ist gut aussehend.','My dad is good-looking.']];
+const U2=[
+{t:'In my opinion',s:'Meiner Meinung nach bin ich…',tip:'After <b>Meiner Meinung nach</b> (in my opinion) the verb comes next, then the person: <i>Meiner Meinung nach <b>bin ich</b> lustig.</i> Not "ich bin"!',w:[
+['Meiner Meinung nach','In my opinion'],['Meiner Ansicht nach','In my view'],['bin ich','I am'],['bist du','you (s.) are'],['ist er','he is'],['ist sie','she is'],['sind wir','we are'],['seid ihr','you (pl.) are'],['sind Sie','you (polite) are'],['sind sie','they are'],['ist mein bester Freund','my best friend (boy) is'],['ist meine beste Freundin','my best friend (girl) is'],['ist ein guter Freund','a good friend is']],
+ss:[['[Meiner Meinung nach] bin ich lustig.','In my opinion I am funny.'],['[Meiner Ansicht nach] bist du nett.','In my view you are nice.'],['Meiner Meinung nach [ist er] faul.','In my opinion he is lazy.'],['Meiner Meinung nach [ist sie] fleißig.','In my opinion she is hard-working.'],['Meiner Ansicht nach [sind wir] sportlich.','In my view we are sporty.'],['Meiner Meinung nach [seid ihr] laut.','In my opinion you (pl.) are loud.'],['Meiner Meinung nach [sind sie] freundlich.','In my opinion they are friendly.'],['Meiner Ansicht nach [sind Sie] sehr höflich.','In my view you (polite) are very polite.'],['Meiner Meinung nach [ist mein bester Freund] lustig.','In my opinion my best friend (boy) is funny.'],['Meiner Ansicht nach [ist meine beste Freundin] nett.','In my view my best friend (girl) is nice.'],['Meiner Meinung nach [ist ein guter Freund] ehrlich.','In my opinion a good friend is honest.'],['Meiner Meinung nach [bin ich] ziemlich schüchtern.','In my opinion I am quite shy.']]},
+{t:'Personality 1',s:'arrogant to locker',tip:'<b>un-</b> at the start flips the meaning, just like English: <i>ehrlich</i> = honest, <i>unehrlich</i> = dishonest.',w:[
+['arrogant','arrogant'],['begeistert','enthusiastic'],['bescheiden','modest'],['unbescheiden','immodest'],['böse','naughty'],['dumm','stupid'],['egoistisch','selfish'],['ehrgeizig','ambitious'],['ehrlich','honest'],['unehrlich','dishonest'],['engstirnig','narrow-minded'],['entspannt','relaxed'],['locker','chilled']],
+ss:[['Mein Bruder ist [arrogant].','My brother is arrogant.'],['Ich bin immer [begeistert].','I am always enthusiastic.'],['Meine Oma ist sehr [bescheiden].','My grandma is very modest.'],['Mein Freund ist ein bisschen [unbescheiden].','My friend is a bit immodest.'],['Mein jüngerer Bruder ist manchmal [böse].','My younger brother is sometimes naughty.'],['Meiner Meinung nach ist er nicht [dumm].','In my opinion he is not stupid.'],['Meine Schwester ist oft [egoistisch].','My sister is often selfish.'],['Ich bin sehr [ehrgeizig].','I am very ambitious.'],['Ein guter Freund ist [ehrlich].','A good friend is honest.'],['Er ist manchmal [unehrlich].','He is sometimes dishonest.'],['Mein Opa ist ein bisschen [engstirnig].','My grandad is a bit narrow-minded.'],['Meine Mama ist meistens [entspannt].','My mum is mostly relaxed.'],['Mein Papa ist echt [locker].','My dad is really chilled.']]},
+{t:'Personality 2',s:'ernst to unglücklich',tip:'Pairs again: <i>geduldig</i> = patient, <i>ungeduldig</i> = impatient. Learn them together and you get two words for one!',w:[
+['ernst','serious'],['faul','lazy'],['fleißig','hard-working'],['frech','cheeky'],['freundlich','friendly'],['unfreundlich','unfriendly'],['geduldig','patient'],['ungeduldig','impatient'],['gesellig','sociable'],['ungesellig','unsociable'],['glücklich','happy'],['unglücklich','unhappy']],
+ss:[['Mein Papa ist oft [ernst].','My dad is often serious.'],['Mein Bruder ist sehr [faul].','My brother is very lazy.'],['Ich bin meistens [fleißig].','I am mostly hard-working.'],['Meine Schwester ist ziemlich [frech].','My sister is quite cheeky.'],['Meine beste Freundin ist immer [freundlich].','My best friend (girl) is always friendly.'],['Er ist nie [unfreundlich].','He is never unfriendly.'],['Meine Mama ist sehr [geduldig].','My mum is very patient.'],['Ich bin manchmal [ungeduldig].','I am sometimes impatient.'],['Wir sind sehr [gesellig].','We are very sociable.'],['Mein Opa ist ein bisschen [ungesellig].','My grandad is a bit unsociable.'],['Meiner Meinung nach bin ich [glücklich].','In my opinion I am happy.'],['Sie ist selten [unglücklich].','She is rarely unhappy.']]},
+{t:'Personality 3',s:'großherzig to nervös',tip:'Careful with the twins: <b>nervig</b> = annoying, <b>nervös</b> = nervous.',w:[
+['großherzig','generous'],['höflich','polite'],['unhöflich','impolite'],['intelligent','intelligent'],['unintelligent','unintelligent'],['langweilig','boring'],['laut','loud'],['launisch','moody'],['lustig','funny'],['musikalisch','musical'],['nervig','annoying'],['nervös','nervous']],
+ss:[['Meine Oma ist sehr [großherzig].','My grandma is very generous.'],['Ich bin immer [höflich].','I am always polite.'],['Mein Bruder ist oft [unhöflich].','My brother is often impolite.'],['Meine Schwester ist extrem [intelligent].','My sister is extremely intelligent.'],['Er ist nicht [unintelligent].','He is not unintelligent.'],['Mein Papa ist manchmal [langweilig].','My dad is sometimes boring.'],['Meine Geschwister sind sehr [laut].','My siblings are very loud.'],['Meine Schwester ist oft [launisch].','My sister is often moody.'],['Mein bester Freund ist wirklich [lustig].','My best friend (boy) is really funny.'],['Meine Mama ist sehr [musikalisch].','My mum is very musical.'],['Mein jüngerer Bruder ist echt [nervig].','My younger brother is really annoying.'],['Ich bin ein bisschen [nervös].','I am a bit nervous.']]},
+{t:'Personality 4',s:'nett to sportlich',tip:'<b>ruhig</b> = quiet and <b>schüchtern</b> = shy are different: you can be quiet without being shy!',w:[
+['nett','nice'],['offen','open'],['optimistisch','optimistic'],['pessimistisch','pessimistic'],['ordentlich','tidy'],['unordentlich','untidy'],['redselig','talkative'],['romantisch','romantic'],['ruhig','quiet'],['schüchtern','shy'],['schusselig','scatter-brained'],['sportlich','sporty']],
+ss:[['Meine beste Freundin ist sehr [nett].','My best friend (girl) is very nice.'],['Mein Papa ist immer [offen].','My dad is always open.'],['Ich bin meistens [optimistisch].','I am mostly optimistic.'],['Mein Opa ist oft [pessimistisch].','My grandad is often pessimistic.'],['Meine Schwester ist sehr [ordentlich].','My sister is very tidy.'],['Mein Bruder ist extrem [unordentlich].','My brother is extremely untidy.'],['Meine Oma ist echt [redselig].','My grandma is really talkative.'],['Mein Papa ist ziemlich [romantisch].','My dad is quite romantic.'],['Ich bin ab und zu [ruhig].','I am quiet from time to time.'],['Er ist ein bisschen [schüchtern].','He is a bit shy.'],['Meine Mama ist manchmal [schusselig].','My mum is sometimes scatter-brained.'],['Wir sind sehr [sportlich].','We are very sporty.']]},
+{t:'Personality 5',s:'streng to zuverlässig',tip:'<b>sympathisch</b> means kind or likeable, and it is spelt with <b>th</b>. <b>vorsichtig</b> = careful, <b>unvorsichtig</b> = careless.',w:[
+['streng','strict'],['sympathisch','kind','',['sympatisch']],['unsympathisch','unkind','',['unsympatisch']],['verrückt','crazy'],['vorsichtig','careful'],['unvorsichtig','careless'],['wählerisch','fussy'],['zurückhaltend','reserved'],['zuverlässig','reliable']],
+ss:[['Meine Eltern sind sehr [streng].','My parents are very strict.'],['Mein Opa ist [sympathisch].','My grandad is kind.'],['Er ist ein bisschen [unsympathisch].','He is a bit unkind.'],['Mein bester Freund ist echt [verrückt].','My best friend (boy) is really crazy.'],['Meine Mama ist immer [vorsichtig].','My mum is always careful.'],['Mein Bruder ist oft [unvorsichtig].','My brother is often careless.'],['Meine Schwester ist sehr [wählerisch].','My sister is very fussy.'],['Ich bin manchmal [zurückhaltend].','I am sometimes reserved.'],['Ein guter Freund ist [zuverlässig].','A good friend is reliable.'],['Meiner Meinung nach ist sie [sympathisch].','In my opinion she is kind.'],['Ich bin nicht [streng].','I am not strict.']]},
+{t:'How often?',s:'immer, oft, nie…',tip:'How-often words usually come straight after the verb: <i>Ich bin <b>oft</b> faul.</i>',w:[
+['immer','always'],['fast immer','almost always'],['oft','often'],['meistens','mostly'],['manchmal','sometimes'],['ab und zu','from time to time'],['selten','rarely'],['nie','never']],
+ss:[['Ich bin [immer] freundlich.','I am always friendly.'],['Mein Bruder ist [fast immer] faul.','My brother is almost always lazy.'],['Meine Schwester ist [oft] launisch.','My sister is often moody.'],['Meine Mama ist [meistens] geduldig.','My mum is mostly patient.'],['Ich bin [manchmal] schüchtern.','I am sometimes shy.'],['Mein Papa ist [ab und zu] streng.','My dad is strict from time to time.'],['Mein Opa ist [selten] ungeduldig.','My grandad is rarely impatient.'],['Meine beste Freundin ist [nie] unhöflich.','My best friend (girl) is never impolite.'],['Wir sind [oft] laut.','We are often loud.'],['Er ist [manchmal] nervig.','He is sometimes annoying.'],['Meiner Meinung nach bin ich [meistens] ruhig.','In my opinion I am mostly quiet.'],['Sie ist [fast immer] lustig.','She is almost always funny.']]},
+{t:'How much?',s:'echt, viel zu, nicht besonders…',tip:'<b>wirklich</b> and <b>echt</b> both mean really. <b>viel zu</b> = much too, <b>nicht besonders</b> = not especially.',w:[
+['unglaublich','unbelievably'],['extrem','extremely'],['wirklich','really'],['echt','really'],['ein bisschen','a bit'],['ein bisschen zu','a bit too'],['zu','too'],['viel zu','much too'],['sehr','very'],['etwas','somewhat'],['relativ','relatively'],['ziemlich','quite'],['nicht','not'],['nicht so','not so'],['nicht besonders','not especially']],
+ss:[['Mein Bruder ist [unglaublich] faul.','My brother is unbelievably lazy.'],['Meine Schwester ist [extrem] ordentlich.','My sister is extremely tidy.'],['Ich bin [wirklich] musikalisch.','I am really musical.'],['Mein Papa ist [echt] lustig.','My dad is really funny.'],['Meine Mama ist [ein bisschen] schusselig.','My mum is a bit scatter-brained.'],['Ich bin [ein bisschen zu] ruhig.','I am a bit too quiet.'],['Mein Opa ist [viel zu] streng.','My grandad is much too strict.'],['Meine Oma ist [sehr] großherzig.','My grandma is very generous.'],['Er ist [etwas] nervös.','He is somewhat nervous.'],['Sie ist [relativ] sportlich.','She is relatively sporty.'],['Wir sind [ziemlich] gesellig.','We are quite sociable.'],['Ich bin [nicht besonders] fleißig.','I am not especially hard-working.'],['Mein Bruder ist [nicht so] nett.','My brother is not so nice.'],['Mein bester Freund ist [zu] laut.','My best friend (boy) is too loud.']]},
+{t:'I find…',s:'ich finde, du findest…',tip:'With <b>finden</b> (to find), <b>mein</b> changes to <b>meinen</b> for boys: <i>Ich finde <b>meinen</b> Bruder lustig.</i> Girls stay <b>meine</b>: <i>Ich finde meine Schwester nett.</i>',w:[
+['ich finde','I find'],['du findest','you (s.) find'],['er findet','he finds'],['sie findet','she finds'],['wir finden','we find'],['ihr findet','you (pl.) find'],['sie finden','they find'],['Sie finden','you (polite) find'],['meinen Bruder','my brother (after finden)'],['meine Schwester','my sister (after finden)']],
+ss:[['[Ich finde] meinen Bruder lustig.','I find my brother funny.'],['[Du findest] meine Schwester nett.','You find my sister nice.'],['[Er findet] mich nervig.','He finds me annoying.'],['[Sie findet] ihn langweilig.','She finds him boring.'],['[Wir finden] ihn sehr sportlich.','We find him very sporty.'],['[Ihr findet] mich lustig.','You (pl.) find me funny.'],['Ich finde [meinen Bruder] faul.','I find my brother lazy.'],['Ich finde [meine Schwester] sehr ordentlich.','I find my sister very tidy.'],['Er findet [meine Schwester] lustig.','He finds my sister funny.'],['Meine Mama findet [meinen Bruder] frech.','My mum finds my brother cheeky.'],['Ich finde meinen Papa sehr nett.','I find my dad very nice.']]},
+{t:'Me, you, him…',s:'mich, dich, ihn, sie…',tip:'After <b>ich finde</b> use these words for the person: <i>Ich finde <b>ihn</b> lustig</i> (I find him funny). <b>sie</b> can mean her or them, so look at the English!',w:[
+['mich','me'],['dich','you (s.)'],['ihn','him'],['sie','her'],['uns','us'],['euch','you (pl.)'],['Sie','you (polite)'],['sie','them']],
+ss:[['Er findet [mich] lustig.','He finds me funny.'],['Ich finde [dich] nett.','I find you nice.'],['Ich finde [ihn] langweilig.','I find him boring.'],['Wir finden [sie] sehr freundlich.','We find her very friendly.'],['Meine Oma findet [uns] laut.','My grandma finds us loud.'],['Ich finde [euch] lustig.','I find you (pl.) funny.'],['Ich finde [Sie] sehr höflich.','I find you (polite) very polite.'],['Ich finde [sie] nervig.','I find them annoying.'],['Meine Schwester findet [mich] frech.','My sister finds me cheeky.'],['Du findest [ihn] sportlich.','You find him sporty.'],['Meine Eltern finden [mich] faul.','My parents find me lazy.']]},
+{t:'I can…',s:'ich kann, er kann, … sein',tip:'<b>können</b> (can) sends the second verb to the end: <i>Mein Bruder kann sehr nervig <b>sein</b>.</i> (My brother can be very annoying.)',w:[
+['ich kann','I can'],['du kannst','you (s.) can'],['er kann','he can'],['sie kann','she can'],['wir können','we can'],['ihr könnt','you (pl.) can'],['Sie können','you (polite) can'],['sie können','they can'],['mein Bruder kann','my brother can'],['meine Schwester kann','my sister can'],['meine Geschwister können','my siblings can'],['sein','be'],['sein kann','can be (at the end)']],
+ss:[['[Ich kann] sehr ruhig sein.','I can be very quiet.'],['[Du kannst] manchmal frech sein.','You can sometimes be cheeky.'],['[Er kann] sehr lustig sein.','He can be very funny.'],['[Sie kann] ein bisschen launisch sein.','She can be a bit moody.'],['[Wir können] sehr laut sein.','We can be very loud.'],['[Ihr könnt] echt nervig sein.','You (pl.) can be really annoying.'],['[Mein Bruder kann] sehr faul sein.','My brother can be very lazy.'],['[Meine Schwester kann] unglaublich frech sein.','My sister can be unbelievably cheeky.'],['[Meine Geschwister können] manchmal laut sein.','My siblings can sometimes be loud.'],['Meine Mama kann sehr streng [sein].','My mum can be very strict.'],['Ich kann sehr fleißig [sein].','I can be very hard-working.'],['Meiner Meinung nach kann er sehr nett sein.','In my opinion he can be very nice.']]},
+{t:'I think that…',s:'dass, nicht nur…, weder…',tip:'<b>dass</b> (that) kicks the verb to the very end: <i>Ich denke, dass ich lustig <b>bin</b>.</i> With can: <i>…, dass er nett sein <b>kann</b>.</i>',w:[
+['ich denke, dass','I think that'],['ich würde sagen, dass','I would say that'],['ich finde, dass','I find that'],['man sagt, dass','people say that'],['meine Eltern sagen, dass','my parents say that'],['nicht nur … sondern auch','not only … but also','n'],['weder … noch','neither … nor','n'],['sowohl … als auch','both … and','n'],['nicht … genug','not … enough','n']],
+ss:[['[Ich denke, dass] ich lustig bin.','I think that I am funny.'],['[Ich würde sagen, dass] ich ziemlich fleißig bin.','I would say that I am quite hard-working.'],['[Ich finde, dass] mein Bruder sehr faul ist.','I find that my brother is very lazy.'],['[Man sagt, dass] ich sehr redselig bin.','People say that I am very talkative.'],['[Meine Eltern sagen, dass] ich manchmal frech bin.','My parents say that I am sometimes cheeky.'],['Ich denke, dass meine Schwester nett sein kann.','I think that my sister can be nice.'],['Mein Bruder ist nicht nur lustig, sondern auch nett.','My brother is not only funny, but also nice.'],['Meine Schwester ist weder ordentlich noch fleißig.','My sister is neither tidy nor hard-working.'],['Mein Freund ist sowohl sportlich als auch musikalisch.','My friend is both sporty and musical.'],['Ich bin nicht fleißig genug.','I am not hard-working enough.'],['Meine Eltern sagen, dass ich nicht ordentlich genug bin.','My parents say that I am not tidy enough.'],['Man sagt, dass er sehr lustig sein kann.','People say that he can be very funny.']]},
+{t:'Put it all together',s:'Long sentences, all topics',all:1,tog:1,tip:'Now everything mixes: opinions, personality, how often, <i>finden</i>, <i>können</i> and <i>dass</i>. Watch where the verb goes!'},
+{t:'Big test',s:'Everything on SB7',all:1,test:1,tip:'Words and sentences from the whole sheet. Show what you know!'}
+];
+const BIG2=[
+['Meiner Meinung nach bin ich ziemlich lustig, aber manchmal ein bisschen faul.','In my opinion I am quite funny, but sometimes a bit lazy.'],
+['Ich finde meinen Bruder sehr nervig, denn er ist oft laut.','I find my brother very annoying because he is often loud.'],
+['Ich finde meine Schwester nett, aber sie kann launisch sein.','I find my sister nice, but she can be moody.'],
+['Meine Eltern sagen, dass ich nicht fleißig genug bin.','My parents say that I am not hard-working enough.'],
+['Ich denke, dass meine beste Freundin sehr zuverlässig ist.','I think that my best friend (girl) is very reliable.'],
+['Mein bester Freund ist nicht nur sportlich, sondern auch intelligent.','My best friend (boy) is not only sporty, but also intelligent.'],
+['Meine Oma ist sowohl großherzig als auch geduldig.','My grandma is both generous and patient.'],
+['Mein Opa ist weder streng noch ernst.','My grandad is neither strict nor serious.'],
+['Man sagt, dass ich sehr redselig bin, aber ich finde, dass ich ruhig bin.','People say that I am very talkative, but I find that I am quiet.'],
+['Meiner Ansicht nach ist ein guter Freund immer ehrlich.','In my view a good friend is always honest.'],
+['Meine Geschwister können manchmal sehr laut sein.','My siblings can sometimes be very loud.'],
+['Ich würde sagen, dass mein Papa fast immer entspannt ist.','I would say that my dad is almost always relaxed.'],
+['Wir finden ihn lustig, denn er ist echt verrückt.','We find him funny because he is really crazy.'],
+['Meine Mama findet mich selten unordentlich.','My mum rarely finds me untidy.'],
+['Ich kann ab und zu schüchtern sein.','I can be shy from time to time.'],
+['Meiner Meinung nach ist meine Schwester viel zu wählerisch.','In my opinion my sister is much too fussy.']];
+const CH=[{t:'Chapter 1',sb:'SB6',title:'Wie siehst du aus?',sub:'What do you look like?'},{t:'Chapter 2',sb:'SB7',title:'Wie bist du?',sub:'What are you like? How do you find your family and friends?'}];
+const U=U1.map(u=>Object.assign({ch:0},u)).concat(U2.map(u=>Object.assign({ch:1},u)));
+const STAGES=[['Lesson 1','0 → 25%','Meet the words'],['Lesson 2','25 → 50%','Practise'],['Lesson 3','50 → 75%','Write it'],['Lesson 4','75 → 100%','Master it']];
+
+const I={
+flame:'<svg viewBox="0 0 24 24"><path d="M12 2c1.2 4 5.5 6.2 5.5 11.3a5.5 5.5 0 0 1-11 0c0-3 1.8-4.6 2.3-7.3 1.8 1.2 2.8 3 2.9 5 1.2-2.4 1.4-5.6.3-9z" fill="#ff9600"/><path d="M12 13c.6 2 2.5 2.6 2.5 4.7a2.5 2.5 0 0 1-5 0c0-1.6 1.3-2.6 2.5-4.7z" fill="#ffd23f"/></svg>',
+star:'<svg viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.5 7L12 17.6 5.7 21.1l1.5-7L2 9.3l7-.8z" fill="#ffc800"/></svg>',
+heart:'<svg viewBox="0 0 24 24"><path d="M12 21s-8.5-5.4-8.5-11.2A4.7 4.7 0 0 1 12 7a4.7 4.7 0 0 1 8.5 2.8C20.5 15.6 12 21 12 21z" fill="#ff4b4b"/></svg>',
+spk:'<svg viewBox="0 0 24 24"><path d="M3 9h4l5-4.5v15L7 15H3z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>',
+lock:'<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="2.4" fill="none"/></svg>',
+check:'<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7" stroke="#fff" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+redo:'<svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.1-5" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M18 3v5h-5" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+cloud:'<svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-8 6 6 0 0 0-11.4 1.6A3.3 3.3 0 0 0 7 18z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M9.5 13.5l2 2 3.5-4" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+menu:'<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
+x:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>'};
+const HERO=[`<svg class="hero-pic" viewBox="0 0 360 200" role="img" aria-label="Two cartoon faces: one with short brown hair and glasses, one with curly red hair and freckles">
+<ellipse cx="100" cy="110" rx="40" ry="44" fill="#f4c7a1"/>
+<path d="M58 104c-4-32 18-48 42-48s48 14 42 48c-6-16-20-25-42-25s-36 9-42 25z" fill="#7a4a24"/>
+<circle cx="84" cy="112" r="11" fill="#fff" fill-opacity=".35" stroke="#1f2937" stroke-width="3"/><circle cx="116" cy="112" r="11" fill="#fff" fill-opacity=".35" stroke="#1f2937" stroke-width="3"/><path d="M95 112h10" stroke="#1f2937" stroke-width="3"/>
+<circle cx="84" cy="113" r="3.6" fill="#2f86d6"/><circle cx="116" cy="113" r="3.6" fill="#2f86d6"/>
+<path d="M89 134q11 9 22 0" stroke="#1f2937" stroke-width="3" fill="none" stroke-linecap="round"/>
+<g fill="#d9532b">${[[222,98],[226,74],[246,60],[272,60],[294,74],[298,98],[301,124],[219,124],[219,148],[301,148]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="16"/>`).join('')}</g>
+<ellipse cx="260" cy="112" rx="37" ry="42" fill="#f6d0b0"/>
+<path d="M223 100c5-30 69-30 74 0-10-11-24-15-37-11-13-4-27 0-37 11z" fill="#d9532b"/>
+<circle cx="246" cy="112" r="4" fill="#3a9d23"/><circle cx="274" cy="112" r="4" fill="#3a9d23"/>
+<g fill="#b8693d">${[[240,124],[245,128],[250,123],[270,123],[275,128],[280,124]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="1.7"/>`).join('')}</g>
+<path d="M249 136q11 9 22 0" stroke="#1f2937" stroke-width="3" fill="none" stroke-linecap="round"/>
+<text x="100" y="188" text-anchor="middle">kurze braune Haare</text><text x="260" y="188" text-anchor="middle">lockige rote Haare</text></svg>`,
+`<svg class="hero-pic" viewBox="0 0 360 200" role="img" aria-label="Two cartoon faces: one laughing, one shy and blushing">
+<path d="M60 104l4-30 12 16 8-28 12 24 10-26 10 24 10-20 6 26 10-10-2 26z" fill="#3b2a20"/>
+<ellipse cx="100" cy="112" rx="40" ry="43" fill="#e9b48a"/>
+<path d="M78 106q7-8 14 0M108 106q7-8 14 0" stroke="#1f2937" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+<path d="M80 122q20 30 40 0z" fill="#8a2a2a"/><path d="M86 124h28" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+<path d="M218 152V104a42 46 0 0 1 84 0v48z" fill="#e0b25a"/>
+<ellipse cx="260" cy="114" rx="36" ry="41" fill="#f6d0b0"/>
+<path d="M224 104c6-30 66-30 72 0-12-8-60-8-72 0z" fill="#e0b25a"/>
+<path d="M240 112q7 4 14 0M266 112q7 4 14 0" stroke="#1f2937" stroke-width="3" fill="none" stroke-linecap="round"/>
+<ellipse cx="238" cy="126" rx="8" ry="4.5" fill="#f29aa0" opacity=".8"/><ellipse cx="282" cy="126" rx="8" ry="4.5" fill="#f29aa0" opacity=".8"/>
+<path d="M254 138q6 3 12 0" stroke="#1f2937" stroke-width="3" fill="none" stroke-linecap="round"/>
+<text x="100" y="188" text-anchor="middle">lustig</text><text x="260" y="188" text-anchor="middle">schüchtern</text></svg>`];
+
+/* ---------- data helpers ---------- */
+const ALL=[];U.forEach((u,ui)=>u.w&&u.w.forEach((w,wi)=>ALL.push({de:w[0],en:w[1],n:w[2]==='n',alt:w[3]||[],ui,ch:u.ch,k:ui+':'+wi})));
+const mkS=(a,ui,pre)=>a.map((s,i)=>{const m=s[0].match(/\[(.+?)\]/);return{de:s[0].replace(/[\[\]]/g,''),gd:s[0],gap:m?m[1]:null,en:s[1],ui,ch:U[ui].ch,k:pre+i}});
+const US=U.map((u,ui)=>u.ss?mkS(u.ss,ui,'u'+ui+':'):[]);
+const TOG=[mkS(BIG,U.findIndex(u=>u.ch===0&&u.tog),'s:'),mkS(BIG2,U.findIndex(u=>u.ch===1&&u.tog),'s2:')];
+const chS=c=>US.filter((x,ui)=>U[ui].ch===c).flat().concat(TOG[c]);
+const ALLS=US.flat().concat(TOG.flat());
+const byK=Object.fromEntries(ALL.concat(ALLS).map(x=>[x.k,x]));
+const wordsOf=ui=>U[ui].all?ALL.filter(x=>x.ch===U[ui].ch):ALL.filter(x=>x.ui===ui);
+const sentsOf=ui=>U[ui].tog?TOG[U[ui].ch]:U[ui].test?chS(U[ui].ch):US[ui];
+const chUnits=c=>U.map((u,i)=>i).filter(i=>U[i].ch===c);
+const clean=s=>s.replace(/\s*\(.*?\)/g,'');
+const loose=s=>s.toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[.,!?…'’]/g,'').replace(/-/g,' ').replace(/\s+/g,' ').trim();
+const exact=s=>s.toLowerCase().replace(/[.,!?…]/g,'').replace(/\s+/g,' ').trim();
+const toks=s=>s.replace(/[.,!?]/g,'').split(/\s+/).filter(Boolean);
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const pick=a=>a[Math.random()*a.length|0];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cap1=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const gapItem=s=>s.gap?(ALL.find(x=>x.ui===s.ui&&x.de===s.gap)||ALL.find(x=>x.ui===s.ui&&loose(x.de)===loose(s.gap))):null;
+const isSent=x=>x&&x.gd!==undefined;
+const PRAISE=['Super!','Toll!','Richtig!','Sehr gut!','Prima!','Klasse!','Wunderbar!','Ausgezeichnet!'];
+const SYN=['sehr','ganz','very','wirklich','echt','really'];
+/* split points used to keep the correct half of a sentence */
+const SPL_DE=/,\s*|\s+(?=(?:denn|aber|sondern|weil|obwohl|dass)\s)/i,SPL_EN=/,\s*|\s+(?=(?:because|but|although|that)\s)/i;
+function bounds(raw,en){let n=0;const b=[];for(const p of raw.split(en?SPL_EN:SPL_DE)){const c=toks(p).length;if(c){n+=c;b.push(n)}}return b}
+function prePart(Ut,T,b){if(b.length<2)return null;const eq=(x,y)=>x.length===y.length&&x.every((w,i)=>w.toLowerCase()===y[i].toLowerCase());let a=0,s=0;
+ for(let j=0;j<b.length-1;j++){if(eq(Ut.slice(0,b[j]),T.slice(0,b[j])))a=b[j];else break}
+ for(let j=b.length-2;j>=0;j--){const len=T.length-b[j];if(Ut.length>=len&&eq(Ut.slice(Ut.length-len),T.slice(T.length-len)))s=len;else break}
+ if(a+s>=T.length)s=0;return a||s?{a,s}:null}
+const $=s=>document.querySelector(s);
+const app=$('#app'),bar=$('#bar');
+
+/* ---------- saved progress (same storage as before, upgraded in place) ---------- */
+const KEY='wsda-v2';let P=null;
+try{P=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+P=Object.assign({xp:0,cr:{},days:[],mx:{},sc:{},all:false,snd:true,pron:true,lis:false,voice:'',chap:0},P||{});
+function legacyMist(arr){return(arr||[]).map(k=>({k,kd:/^[us]/.test(k)?'bde':'mcen'}))}
+if(Array.isArray(P.mi)){P.mx[0]=(P.mx[0]||[]).concat(legacyMist(P.mi));delete P.mi}
+function store(){try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}}
+function save(){P.t=Date.now();store();queueSync()}
+store();
+/* ---------- account sync: progress follows the signed-in Claude account to any computer ---------- */
+const LOCAL_ONLY=['voice','pron','lis','snd'];let REF=null,SB=null,SBUSER=null,SYNCOK='Saved to your Claude account. Open the same link on another computer to carry on.',SYNC='',syncTimer=null,writing=false,again=false;
+function cloudCopy(){const d={};for(const k in P)if(!LOCAL_ONLY.includes(k))d[k]=P[k];return d}
+function setSync(t){SYNC=t;const e=document.getElementById('syncmsg');if(e)e.textContent=t;const d=document.getElementById('syncdot');if(d)d.hidden=!REF}
+function queueSync(){if(!REF)return;clearTimeout(syncTimer);syncTimer=setTimeout(pushCloud,1200)}
+async function pushCloud(){if(!REF)return;if(writing){again=true;return}writing=true;
+ try{await REF.set({json:JSON.stringify(cloudCopy()),t:P.t||Date.now()});setSync(SYNCOK)}
+ catch(e){setSync('Could not save to your account just now. Progress is still saved on this computer.')}
+ writing=false;if(again){again=false;pushCloud()}}
+function applyCloud(c){const newer=(c.t||0)>(P.t||0);
+ P.xp=Math.max(P.xp,+c.xp||0);for(const k in c.cr||{})P.cr[k]=Math.max(P.cr[k]||0,+c.cr[k]||0);
+ P.days=[...new Set(P.days.concat(Array.isArray(c.days)?c.days:[]))];
+ for(const k in c.sc||{})P.sc[k]=Math.max(sc(k),+c.sc[k]||0);
+ if(newer){P.mx=c.mx||{};P.all=!!c.all}
+ P.t=Math.max(P.t||0,c.t||0);store()}
+/* Supabase (website version): used when config.js holds a project URL and key */
+async function startSupabase(){const c=window.SUPA;if(!c||!c.url||!c.key||!window.supabase)return false;
+ try{SB=window.supabase.createClient(c.url,c.key,{auth:{persistSession:true,autoRefreshToken:true}});
+  SYNCOK='Saved to your account. Sign in on the phone or another computer with the same email to carry on.';
+  const {data}=await SB.auth.getSession();
+  if(data&&data.session)await afterLogin(data.session.user);else{setSync('Not signed in yet. Sign in above so progress saves on every device.');if(!L)home(true)}}
+ catch(e){setSync('Could not reach the progress database. Progress is saved on this device.')}
+ return true}
+async function afterLogin(u){SBUSER=u;
+ const {data,error}=await SB.from('progress').select('data').eq('user_id',u.id).maybeSingle();
+ if(error){setSync('Signed in, but the progress table could not be read. Check the setup SQL was run.');REF=null;if(!L)home(true);return}
+ if(data&&data.data)applyCloud(data.data);
+ REF={set:async v=>{const {error}=await SB.from('progress').upsert({user_id:SBUSER.id,data:JSON.parse(v.json),updated_at:new Date().toISOString()});if(error)throw error}};
+ await pushCloud();if(!L)home(true)}
+async function startSync(){
+ if(await startSupabase())return;
+ for(let i=0;i<50&&!(window.claude&&typeof window.claude.use==='function');i++)await new Promise(r=>setTimeout(r,200));
+ if(!(window.claude&&typeof window.claude.use==='function'))return;
+ try{const db=await window.claude.use('db'),user=await window.claude.use('user');if(!db||!user)return;
+  const id=await user.id();if(!id)return;
+  const ref=db.collection('data/users/'+id).doc('progress');
+  const snap=await Promise.race([ref.get(),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),10000))]);
+  if(!snap.exists&&snap.metadata&&snap.metadata.fromCache)return;
+  if(snap.exists){const d=snap.data();try{applyCloud(JSON.parse(d.json))}catch(e){}}
+  REF=ref;await pushCloud();
+  if(!L)home(true)}
+ catch(e){setSync('Account saving is not available right now. Progress is saved on this computer.')}}
+const fmt=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function streak(){const s=new Set(P.days),d=new Date();let n=0;if(!s.has(fmt(d)))d.setDate(d.getDate()-1);while(s.has(fmt(d))){n++;d.setDate(d.getDate()-1)}return n}
+const sc=k=>P.sc[k]||0;
+const mist=c=>P.mx[c]||(P.mx[c]=[]);
+function addMist(k,kd,pre){const x=byK[k];if(!x)return;const a=mist(x.ch),e=a.find(e=>e.k===k);if(e){e.kd=kd;if(pre)e.pre=pre}else a.push(pre?{k,kd,pre}:{k,kd})}
+function delMist(k){const x=byK[k];if(x)P.mx[x.ch]=mist(x.ch).filter(e=>e.k!==k)}
+function exportCode(){const d=Object.assign({},P);delete d.voice;return 'GERMAN-'+btoa(unescape(encodeURIComponent(JSON.stringify(d))))}
+function mergeIn(o){if(!o||typeof o!=='object'||typeof o.cr!=='object')throw new Error('bad');
+ P.xp=Math.max(P.xp,+o.xp||0);for(const k in o.cr)P.cr[k]=Math.max(P.cr[k]||0,+o.cr[k]||0);
+ P.days=[...new Set(P.days.concat(Array.isArray(o.days)?o.days:[]))];
+ for(const k in o.sc||{})P.sc[k]=Math.max(sc(k),+o.sc[k]||0);
+ const mx=Object.assign({},o.mx||{});if(Array.isArray(o.mi))mx[0]=(mx[0]||[]).concat(legacyMist(o.mi));
+ for(const c in mx)(mx[c]||[]).forEach(e=>{if(e&&byK[e.k]&&!mist(c).some(x=>x.k===e.k))mist(c).push(e)});save()}
+
+/* ---------- voice ---------- */
+const TTS='speechSynthesis' in window;let VO=[];
+function vscore(v){const n=v.name;let s=0;if(/natural|neural/i.test(n))s+=60;if(/online/i.test(n))s+=25;if(/google/i.test(n))s+=45;if(/premium|enhanced|siri/i.test(n))s+=35;if(/^de[-_]de/i.test(v.lang))s+=10;if(/anna|petra|helena|katja|marlene|vicki|seraphina|amala/i.test(n))s+=8;if(/compact|eloquence|espeak|grandma|grandpa|rocko|shelley|flo|reed|sandy|eddy/i.test(n))s-=50;return s}
+function loadVoices(){if(!TTS)return;try{VO=speechSynthesis.getVoices().filter(v=>/^de([-_]|$)/i.test(v.lang)).sort((a,b)=>vscore(b)-vscore(a))}catch(e){VO=[]}}
+const voice=()=>VO.find(v=>v.name===P.voice)||VO[0];
+const canSay=()=>TTS&&VO.length>0&&P.pron;
+function say(t,slow){if(!TTS||!VO.length)return;try{const v=voice(),u=new SpeechSynthesisUtterance(t.replace(/\s*…\s*/g,' '));u.voice=v;u.lang=v.lang;u.rate=slow?.6:.85;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+const spk=(t,cls='')=>canSay()?`<button class="spk ${cls}" data-say="${esc(t)}" aria-label="Hear it">${I.spk}</button>`:'';
+loadVoices();
+if(TTS){try{speechSynthesis.onvoiceschanged=()=>{const b=VO.length;loadVoices();if(!L&&VO.length!==b)home(true)}}catch(e){}}
+let AC=null;
+function tone(ok){if(!P.snd)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime;(ok?[523.25,783.99]:[196]).forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain(),s=t+i*.09;o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(ok?.08:.06,s+.03);g.gain.exponentialRampToValueAtTime(.0001,s+(ok?.4:.3));o.connect(g).connect(AC.destination);o.start(s);o.stop(s+.45)})}catch(e){}}
+
+/* ---------- building lessons ---------- */
+function opts(it,n=3){const pool=shuf(ALL.filter(x=>x.ui===it.ui&&x!==it)).concat(shuf(ALL.filter(x=>x.ch===it.ch&&x.ui!==it.ui)),shuf(ALL.filter(x=>x.ch!==it.ch)));const out=[];
+ for(const x of pool){if(out.length>=n)break;if(x.en===it.en||x.de===it.de||out.some(o=>o.de===x.de||o.en===x.en))continue;out.push(x)}return shuf(out.concat(it))}
+function uniq(list,n){const out=[];for(const x of list){if(out.length>=n)break;if(!out.some(o=>o.en===x.en||o.de===x.de))out.push(x)}return out}
+const listenOn=()=>canSay()&&P.lis;
+function wordPart(ui,st){
+ const ws=shuf(wordsOf(ui)).sort((a,b)=>sc(a.k)-sc(b.k)),pool=ws.slice(0,Math.min(ws.length,7));
+ const plan=[[6,3,0],[4,3,2],[1,4,4],[0,3,6]][st];
+ const intro=pool.slice(0,plan[0]).map(it=>({k:'mcde',it,neu:!P.sc.hasOwnProperty(it.k)}));
+ const rc=shuf(pool);let rec=[];
+ for(let i=0;i<plan[1]+plan[2];i++){const it=rc[i%rc.length];let k=i<plan[1]?'mcen':'type';if(k==='mcen'&&listenOn()&&i%2)k='listen';if(it.n&&k==='type')k='mcen';rec.push({k,it})}
+ rec=st===0?rec:shuf(rec);
+ const m={k:'match',items:uniq(shuf(pool),5)},half=Math.floor(rec.length/2);
+ return st===0?intro.concat(m,rec):intro.concat(rec.slice(0,half),m,rec.slice(half))}
+function sentPart(ui,st){
+ const ss=shuf(sentsOf(ui)).sort((a,b)=>sc(a.k)-sc(b.k)).slice(0,10);
+ const mix=[[6,4,0],[3,4,3],[2,3,5],[0,3,7]][st];
+ const g=ss.filter(s=>gapItem(s)),ng=ss.filter(s=>!gapItem(s));
+ const gapQs=g.slice(0,mix[0]).map(s=>({k:'gap',s})),rest=shuf(g.slice(mix[0]).concat(ng));
+ const nb=mix[1]+(mix[0]-gapQs.length);
+ return gapQs.concat(rest.slice(0,nb).map(s=>({k:'ben',s})),rest.slice(nb).map(s=>({k:'bde',s})))}
+function mistPart(c){return mist(c).slice(0,12).map(e=>{const x=byK[e.k];if(!x)return null;
+ if(isSent(x)){let k=['bde','ben','gap'].includes(e.kd)?e.kd:'bde';if(k==='gap'&&!gapItem(x))k='bde';return{k,s:x,pre:e.pre}}
+ let k=['mcde','mcen','type','listen'].includes(e.kd)?e.kd:'mcen';if(k==='type'&&x.n)k='mcen';if(k==='listen'&&!listenOn())k='mcen';return{k,it:x,pre:e.pre}}).filter(Boolean)}
+
+/* ---------- home ---------- */
+let L=null,sel=null,tiles=[],ord=0,answered=false,isReady=false,resetArm=false,MENU=false,flash='';
+const lvl=i=>Math.min(P.cr[i]||0,4);
+const isOpen=i=>P.all||i===chUnits(U[i].ch)[0]||lvl(i-1)>=4;
+const chPct=c=>{const u=chUnits(c);return Math.round(u.reduce((a,i)=>a+lvl(i),0)*25/u.length)};
+function home(keep){const c=P.chap||0,ids=chUnits(c),nm=mist(c).length;
+ if(!keep){L=null;bar.className='bar hide';bar.innerHTML=''}
+ const nextU=ids.find(i=>isOpen(i)&&lvl(i)<4);
+ app.innerHTML=`<div class="top"><div class="wrap topin"><span class="stat" title="Day streak">${I.flame}${streak()}</span><span class="stat" title="Total XP">${I.star}${P.xp} XP</span><span class="cloud" id="syncdot" title="Saved to your Claude account" ${REF?'':'hidden'}>${I.cloud}<span>Synced</span></span><button class="ghost menub" id="mopen" aria-label="Open menu">${I.menu}<span>Menu</span></button></div></div>
+ <section class="hero"><div class="wrap"><div class="tabs">${CH.map((h,i)=>`<button class="tab ${i===c?'on':''}" data-ch="${i}"><b>${h.t}</b><small>${h.sb} · ${chPct(i)}%</small></button>`).join('')}</div>
+ ${HERO[c]}<h1>${CH[c].title}</h1><p>${CH[c].sub} Every circle has 4 lessons, each with a words part and a sentences part.</p></div></section>
+ <div class="wrap"><ol class="path">${ids.map((i,j)=>{const u=U[i],lv=lvl(i),open=isOpen(i),pct=lv*25,x=[0,46,64,46,0,-46,-64,-46][j%8];
+  return `<li class="node" style="--x:${x}px"><div class="ringwrap"><svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="rbg" cx="50" cy="50" r="45"/><circle class="rfg" cx="50" cy="50" r="45" stroke-dasharray="${(pct*2.827).toFixed(1)} 283" transform="rotate(-90 50 50)" ${pct?'':'style="display:none"'}/></svg>
+  <button class="dot ${u.test?'gold':j%2?'pink':''} ${open?'':'locked'} ${i===nextU?'next':''}" data-u="${i}" ${open?'':'disabled'} aria-label="${u.t}, ${pct}% done${open?'':', locked'}">${!open?I.lock:lv>=4?I.check:j+1}</button></div>
+  <div class="lab"><b>${u.t}</b><span>${u.s}</span>${open?`<em>${lv}/4 lessons · ${pct}%</em>`:''}</div></li>`}).join('')}
+  <li class="node" style="--x:${[0,46,64,46,0,-46,-64,-46][ids.length%8]}px"><div class="ringwrap"><button class="dot red" data-mist="${c}" ${nm?'':'disabled'} aria-label="Fix my mistakes, ${nm} to fix">${nm?I.redo:I.check}</button></div>
+  <div class="lab"><b>Fix my mistakes</b><span>${nm?`${nm} question${nm>1?'s':''} from ${CH[c].sb} to fix`:'Nothing to fix right now'}</span></div></li></ol>
+ <footer><p>Finish all 4 lessons in a circle to unlock the next one. Anything answered wrong in this chapter goes into the red "Fix my mistakes" circle until he gets it right there. Progress is saved in this browser: use Menu → Copy my progress to move it to another device.</p></footer></div>
+ ${menuHTML()}`;
+ if(!keep)window.scrollTo(0,0)}
+function menuHTML(){return `<div class="menu ${MENU?'open':''}" id="menu"><div class="sheet" role="dialog" aria-modal="true" aria-label="Menu"><div class="mhead"><h2>Menu</h2><button class="x" id="mclose" aria-label="Close menu">${I.x}</button></div>
+ ${acctHTML()}<section><h3>Progress on other computers</h3><p class="note" id="syncmsg">${SYNC||'Checking your Claude account…'}</p>
+ <p class="note">${SB?'No account, or moving progress from the old app file? Use the code below: copy it on one device, paste it on the other.':"Signed in to Claude, progress saves to your account by itself. Just open this same link on the other computer. If that computer isn't signed in, use the code below instead: copy it here, paste it there."} Both sets of progress are combined, so nothing is lost.</p>
+ <button class="btn wide" id="exp">Copy my progress code</button><textarea id="code" rows="3" readonly hidden aria-label="Progress code"></textarea><p class="note" id="expmsg"></p>
+ <textarea id="paste" rows="3" placeholder="Paste a progress code from another device here" aria-label="Paste progress code"></textarea><button class="btn alt wide" id="imp">Load this progress</button><p class="note" id="impmsg">${flash}</p></section>
+ <section class="set plain"><h3>Sound settings</h3>${setHTML()}</section>
+ <section><h3>Circles</h3><button class="ghost" id="unl">${P.all?'Lock circles again':'Unlock all circles'}</button><button class="ghost" id="rst">Reset progress</button></section></div></div>`}
+function acctHTML(){if(!SB)return '';
+ if(SBUSER)return `<section><h3>Account</h3><p class="note">Signed in as <b>${esc(SBUSER.email||'')}</b>. Progress saves to the account by itself.</p><button class="ghost" id="logout">Sign out</button></section>`;
+ return `<section><h3>Account</h3><p class="note">Sign in with the same email and password on the phone and the computer, and progress follows him everywhere.</p>
+ <input class="typein acct" id="aem" type="email" autocomplete="username" placeholder="Email" aria-label="Email">
+ <input class="typein acct" id="apw" type="password" autocomplete="current-password" placeholder="Password (at least 6 characters)" aria-label="Password">
+ <button class="btn wide" id="login">Sign in</button><button class="btn alt wide" id="signup">Create account</button><p class="note" id="authmsg"></p></section>`}
+function setHTML(){
+ const sfx=`<label class="row"><input type="checkbox" id="snd" ${P.snd?'checked':''}> Soft right/wrong sounds</label>`;
+ if(!TTS||!VO.length)return `<p class="warn">This browser has no German voice, so pronunciation is switched off instead of reading German with an English accent. Add a German voice in the device's speech settings, or open this page in Chrome or Microsoft Edge, then reload.</p>${sfx}`;
+ return `<label class="row"><input type="checkbox" id="pron" ${P.pron?'checked':''}> Pronunciation (speaker buttons; nothing plays by itself)</label>
+ <label class="field">German voice<select id="vsel">${VO.map((v,i)=>`<option value="${esc(v.name)}" ${v===voice()?'selected':''}>${esc(v.name)}${i===0?' (recommended)':''}</option>`).join('')}</select></label>
+ <button class="ghost" data-say="Ich habe kurze braune Haare und blaue Augen.">Test voice</button>
+ <p class="note">Voices with "Natural", "Online", "Google" or "Enhanced" in the name sound best.</p>
+ <label class="row"><input type="checkbox" id="lis" ${P.lis?'checked':''}> Listening questions ("Tap what you hear")</label>${sfx}`}
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-say]');if(b)say(b.dataset.say,b.classList.contains('slow'))});
+app.addEventListener('change',e=>{const t=e.target;if(t.id==='pron')P.pron=t.checked;else if(t.id==='lis')P.lis=t.checked;else if(t.id==='snd')P.snd=t.checked;else if(t.id==='vsel'){P.voice=t.value;say('Hallo! Wie bist du?')}else return;save()});
+app.addEventListener('input',e=>{if(e.target.id==='inp')ready(e.target.value.trim()!=='')});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&MENU){MENU=false;$('#menu').classList.remove('open')}});
+app.addEventListener('click',e=>{
+ if(e.target.id==='menu'){MENU=false;e.target.classList.remove('open');return}
+ const b=e.target.closest('button');if(!b||b.dataset.say)return;
+ if(b.dataset.ch){P.chap=+b.dataset.ch;save();home();return}
+ if(b.dataset.u){openUnit(+b.dataset.u);return}
+ if(b.dataset.mist){startMist(+b.dataset.mist);return}
+ if(b.dataset.stage){L.stage=+b.dataset.stage;intro();return}
+ switch(b.id){
+  case 'mopen':MENU=true;flash='';$('#menu').classList.add('open');$('#mclose').focus();return;
+  case 'mclose':MENU=false;$('#menu').classList.remove('open');return;
+  case 'exp':{const c=exportCode(),ta=$('#code'),m=$('#expmsg');ta.hidden=false;ta.value=c;ta.focus();ta.select();
+   try{navigator.clipboard.writeText(c).then(()=>m.textContent='Copied! Now paste it on the other device.',()=>m.textContent='Press and hold (or Ctrl+C) to copy the code above.')}catch(err){m.textContent='Press and hold (or Ctrl+C) to copy the code above.'}return}
+  case 'imp':{const raw=$('#paste').value.trim().replace(/\s+/g,'').replace(/^GERMAN-/,'');
+   try{mergeIn(JSON.parse(decodeURIComponent(escape(atob(raw)))));flash='Progress loaded and combined.';home(true);$('#impmsg').textContent=flash}
+   catch(err){$('#impmsg').textContent="That code didn't work. Copy the whole code and try again."}return}
+  case 'login':case 'signup':{const em=$('#aem').value.trim(),pw=$('#apw').value,m=$('#authmsg');if(!em||pw.length<6){m.textContent='Enter an email and a password of at least 6 characters.';return}
+   m.textContent=b.id==='login'?'Signing in…':'Creating account…';
+   (b.id==='login'?SB.auth.signInWithPassword({email:em,password:pw}):SB.auth.signUp({email:em,password:pw})).then(({data,error})=>{
+    if(error){m.textContent=error.message;return}
+    if(data&&data.session)afterLogin(data.user);else m.textContent='Account created. Check the email inbox to confirm it, then sign in here.'});return}
+  case 'logout':SB.auth.signOut().finally(()=>{SBUSER=null;REF=null;setSync('Signed out. Progress stays on this device.');home(true)});return;
+  case 'unl':P.all=!P.all;save();home(true);return;
+  case 'rst':if(!resetArm){resetArm=true;b.textContent='Tap again to wipe all progress';setTimeout(()=>{resetArm=false;if(b.isConnected)b.textContent='Reset progress'},4000);return}
+   P=Object.assign({},P,{xp:0,cr:{},days:[],mx:{},sc:{},all:false});save();resetArm=false;MENU=false;home();return;
+  case 'quit':case 'home':home();return;
+  case 'go':beginLesson();return;
+  case 'part2':beginPart(1);return;
+  case 'retry':beginPart(L.part,true);return;
+  case 'nextl':openUnit(L.ui);return;
+  case 'again':startMist(L.ch);return}
+ if(!L||answered||!L.q)return;
+ const q=L.q[0];
+ if(b.classList.contains('opt')&&q.k==='match'){matchTap(b);return}
+ if(b.classList.contains('opt')){app.querySelectorAll('.opt').forEach(o=>o.classList.remove('sel'));b.classList.add('sel');sel=+b.dataset.i;ready(true);return}
+ if(b.classList.contains('tile')){const t=tiles[+b.dataset.t];if(t.fixed)return;if(b.parentNode.id==='bk'){if(t.on)return;t.on=true;t.o=ord++}else t.on=false;drawTiles();return}
+ if(b.classList.contains('uml')){const inp=$('#inp'),s=inp.selectionStart??inp.value.length,en=inp.selectionEnd??s;inp.value=inp.value.slice(0,s)+b.textContent+inp.value.slice(en);inp.focus();inp.setSelectionRange(s+1,s+1);ready(inp.value.trim()!=='');return}
+});
+
+/* ---------- lesson screens ---------- */
+function shell(){app.innerHTML=`<div class="wrap ltop"><button class="x" id="quit" aria-label="Quit lesson">${I.x}</button><div class="prog" role="progressbar" aria-label="Lesson progress"><i id="pg" style="width:0"></i></div><span class="stat hearts" aria-label="Hearts left">${I.heart}<span id="hp">5</span></span></div><div class="wrap q" id="Q"></div>`;window.scrollTo(0,0)}
+function openUnit(ui){L={mode:'unit',ui,ch:U[ui].ch,stage:Math.min(lvl(ui),3)};shell();$('#hp').parentNode.style.visibility='hidden';intro()}
+function intro(){const u=U[L.ui],Q=$('#Q'),lv=lvl(L.ui),pos=chUnits(u.ch).indexOf(L.ui)+1;bar.className='bar hide';
+ const words=wordsOf(L.ui),ex=sentsOf(L.ui).slice(0,3);
+ Q.innerHTML=`<p class="kicker">${CH[u.ch].t} · circle ${pos} · ${lv*25}% done</p><h2 class="ask" style="margin:0">${u.t}</h2>
+ <div class="pills">${STAGES.map((s,i)=>`<button class="pill ${i<lv?'done':''} ${i===L.stage?'on':''}" data-stage="${i}" ${i>lv&&!P.all?'disabled':''}><b>${i<lv?'✓ ':''}${s[0]}</b><small>${s[1]}</small><small>${s[2]}</small></button>`).join('')}</div>
+ <div class="plan"><span>Part 1 · 10 word questions</span><span class="p2">Part 2 · 10 sentence questions</span></div>
+ <div class="tip">${u.tip}</div>
+ ${u.all?'':`<ul class="words">${words.map(w=>`<li>${spk(w.de)}<b>${w.de}</b><span>${w.en}</span></li>`).join('')}</ul>`}
+ <p class="kicker">Sentences you will build</p><ul class="ex">${ex.map(s=>`<li><b>${s.de}</b> · ${s.en}</li>`).join('')}</ul>
+ <button class="btn wide" id="go">Start ${STAGES[L.stage][0].toLowerCase()}</button>`;window.scrollTo(0,0)}
+function makePart(p){const st=U[L.ui].test?Math.max(L.stage,2):L.stage;return p===0?wordPart(L.ui,st):sentPart(L.ui,st)}
+function beginLesson(){L.first=0;L.count=0;shell();beginPart(0)}
+function beginPart(p,again){if(again||p===1)shell();L.part=p;L.q=L.mode==='mist'?mistPart(L.ch):makePart(p);L.done=0;L.hearts=5;$('#hp').parentNode.style.visibility='';next()}
+function startMist(c){if(!mist(c).length){home();return}L={mode:'mist',ui:-1,ch:c,stage:0,first:0,count:0};shell();beginPart(0)}
+function upd(){const pg=$('#pg');if(pg)pg.style.width=(100*L.done/Math.max(1,L.done+L.q.length))+'%';const hp=$('#hp');if(hp)hp.textContent=L.hearts}
+function ready(b){isReady=b;const c=$('#chk');if(c)c.disabled=!b}
+function checkBar(){bar.className='bar';bar.innerHTML=`<div class="wrap barin"><span></span><button class="btn" id="chk" disabled>Check</button></div>`;$('#chk').onclick=check}
+const partTag=()=>L.mode==='mist'?'<span class="part p2">Fix my mistakes</span>':L.part===0?'<span class="part">Part 1 · Words</span>':'<span class="part p2">Part 2 · Sentences</span>';
+
+function next(){if(!L.q.length)return L.mode==='unit'&&L.part===0?partBreak():finish();
+ const q=L.q[0],Q=$('#Q');answered=false;sel=null;tiles=[];ord=0;Q.classList.remove('lock');upd();checkBar();ready(false);
+ const mc=labels=>`<div class="opts">${labels.map((t,i)=>`<button class="opt" data-i="${i}"><kbd>${i+1}</kbd><span>${t}</span></button>`).join('')}</div>`;
+ const tag=partTag()+(q.neu?' <span class="new">New word!</span>':'');
+ const hint=q.pre?'<p class="hint">The part you got right is already filled in. Just finish the rest!</p>':'';
+ if(q.k==='gap'&&!q.it)q.it=gapItem(q.s);
+ if(q.it&&!q.o&&q.k!=='type'){q.o=opts(q.it);q.ci=q.o.indexOf(q.it)}
+ if(q.k==='mcde'){Q.innerHTML=`${tag}<h2 class="ask">What does this mean?</h2><div class="say">${spk(q.it.de,'big')}<span class="de">${q.it.de}</span></div>${mc(q.o.map(x=>x.en))}`}
+ else if(q.k==='mcen'){Q.innerHTML=`${tag}<h2 class="ask">How do you say this in German?</h2><div class="en">${q.it.en}</div>${mc(q.o.map(x=>x.de))}`}
+ else if(q.k==='listen'){Q.innerHTML=`${tag}<h2 class="ask">Tap what you hear</h2><div class="listen">${spk(q.it.de,'huge')}<button class="spk slow" data-say="${esc(q.it.de)}">Slower</button></div>${mc(q.o.map(x=>x.de))}`}
+ else if(q.k==='type'){Q.innerHTML=`${tag}<h2 class="ask">Write this in German</h2>${hint}<div class="en">${q.it.en}</div><input class="typein" id="inp" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type in German"><div class="umls">${['ä','ö','ü','ß'].map(c=>`<button class="uml" type="button">${c}</button>`).join('')}</div>`;
+  const inp=$('#inp');if(q.pre&&q.pre.text){inp.value=q.pre.text;ready(true)}setTimeout(()=>{inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length)},50)}
+ else if(q.k==='gap'){const up=/^\[[A-ZÄÖÜ]/.test(q.s.gd);Q.innerHTML=`${tag}<h2 class="ask">Fill the gap</h2><p class="sub">${q.s.en}</p><div class="say"><span class="de">${q.s.gd.replace(/\[.+?\]/,'<span class="gap">_____</span>')}</span></div>${mc(q.o.map(x=>up?cap1(x.de):x.de))}`}
+ else if(q.k==='bde'||q.k==='ben'){const de=q.k==='bde',T=toks(de?q.s.de:clean(q.s.en)),pre=q.pre&&q.pre.a!==undefined?q.pre:{a:0,s:0};
+  const src=sentsOf(U[q.s.ui].tog||U[q.s.ui].test?q.s.ui:q.s.ui).concat(shuf(ALLS.filter(s=>s.ch===q.s.ch)).slice(0,8)).filter(s=>s!==q.s);
+  const pool=[...new Set(src.flatMap(s=>toks(de?s.de:clean(s.en))))].filter(w=>!T.some(t=>t.toLowerCase()===w.toLowerCase())&&!SYN.includes(w.toLowerCase()));
+  tiles=shuf(T.map((w,i)=>{const f=i<pre.a||i>=T.length-(pre.s||0);return{w,fixed:f,on:f,o:f?(i<pre.a?i-1000:1e5+i):0}}).concat(shuf(pool).slice(0,3).map(w=>({w,on:false,o:0}))));
+  tiles.forEach((t,id)=>t.id=id);
+  Q.innerHTML=de?`${tag}<h2 class="ask">Write this in German</h2>${hint}<div class="en">${q.s.en}</div><div class="line" id="ln"></div><div class="bank" id="bk"></div>`
+   :`${tag}<h2 class="ask">What does this mean in English?</h2>${hint}<div class="say">${spk(q.s.de,'big')}<span class="de">${q.s.de}</span></div><div class="line" id="ln"></div><div class="bank" id="bk"></div>`;
+  drawTiles()}
+ else if(q.k==='match'){q.l=shuf(q.items);q.r=shuf(q.items);q.got=new Set();q.pl=null;q.pr=null;bar.className='bar hide';
+  Q.innerHTML=`${tag}<h2 class="ask">Tap the matching pairs</h2><div class="match"><div class="col">${q.l.map((x,i)=>`<button class="opt" data-side="l" data-i="${i}">${x.de}</button>`).join('')}</div><div class="col">${q.r.map((x,i)=>`<button class="opt" data-side="r" data-i="${i}">${x.en}</button>`).join('')}</div></div>`}
+ window.scrollTo(0,0)}
+
+function drawTiles(){const ln=$('#ln'),bk=$('#bk');
+ ln.innerHTML=tiles.filter(t=>t.on).sort((a,b)=>a.o-b.o).map(t=>`<button class="tile ${t.fixed?'fixed':''}" data-t="${t.id}" ${t.fixed?'disabled':''}>${t.w}</button>`).join('');
+ bk.innerHTML=tiles.filter(t=>!t.fixed).map(t=>`<button class="tile ${t.on?'used':''}" data-t="${t.id}" ${t.on?'disabled aria-hidden="true"':''}>${t.w}</button>`).join('');
+ ready(tiles.some(t=>t.on&&!t.fixed))}
+const placed=()=>tiles.filter(t=>t.on).sort((a,b)=>a.o-b.o).map(t=>t.w);
+
+function matchTap(b){const q=L.q[0],side=b.dataset.side,i=+b.dataset.i;if(b.classList.contains('done'))return;
+ app.querySelectorAll(`.opt[data-side="${side}"]`).forEach(o=>o.classList.remove('sel'));b.classList.add('sel');
+ if(side==='l')q.pl=i;else q.pr=i;
+ if(q.pl==null||q.pr==null)return;
+ const L1=app.querySelector(`.opt[data-side="l"][data-i="${q.pl}"]`),R1=app.querySelector(`.opt[data-side="r"][data-i="${q.pr}"]`);
+ if(q.l[q.pl]===q.r[q.pr]){[L1,R1].forEach(o=>{o.classList.remove('sel');o.classList.add('done');o.disabled=true});q.got.add(q.l[q.pl]);tone(true);
+  if(q.got.size===q.items.length){L.q.shift();L.done++;L.count++;if(!q.miss)L.first++;q.items.forEach(x=>P.sc[x.k]=sc(x.k)+1);save();upd();setTimeout(()=>fb(true,'All pairs matched!'),250)}}
+ else{[L1,R1].forEach(o=>{o.classList.remove('sel');o.classList.add('shake');setTimeout(()=>o.classList.remove('shake'),400)});tone(false);q.miss=true;L.hearts--;addMist(q.l[q.pl].k,'mcde');save();upd();
+  if(L.hearts<=0)setTimeout(fail,500)}
+ q.pl=q.pr=null}
+
+function check(){if(answered||!isReady)return;const q=L.q[0];let ok=false,html='',hear='';
+ if(['mcde','mcen','listen','gap'].includes(q.k)){ok=sel===q.ci;const os=app.querySelectorAll('.opt');os[q.ci].classList.add('right');if(!ok&&sel!=null)os[sel].classList.add('wrong');
+  if(q.k==='gap'){hear=q.s.de;html=ok?q.s.de:`Correct answer: <b>${q.s.de}</b>`}
+  else{hear=q.it.de;html=ok?(q.k==='mcde'?'':`${q.it.de} = ${q.it.en}`):`Correct answer: <b>${q.k==='mcde'?q.it.en:q.it.de}</b>${q.k==='mcde'?'':` (${q.it.en})`}`}}
+ else if(q.k==='type'){const v=$('#inp').value,acc=ALL.filter(x=>x.en===q.it.en).flatMap(x=>[x.de].concat(x.alt)),hit=acc.find(a=>loose(a)===loose(v));ok=!!hit;hear=hit||acc[0];
+  const main=ALL.filter(x=>x.en===q.it.en).map(x=>x.de);
+  html=ok?(main.some(a=>exact(a)===exact(v))?'':`Watch the spelling: <b>${main.find(a=>loose(a)===loose(v))||q.it.de}</b>`):`Correct answer: <b>${main.join(' / ')}</b>`;
+  if(!ok){const m=q.it.de.search(SPL_DE);if(m>0){const head=q.it.de.slice(0,m);if(loose(v).startsWith(loose(head)))q.pre={text:head+(q.it.de[m]===','?', ':' ')}}}}
+ else{const de=q.k==='bde',target=de?q.s.de:clean(q.s.en),T=toks(target),Ut=placed();ok=exact(Ut.join(' '))===exact(target);hear=q.s.de;
+  html=ok?(de?clean(q.s.en):q.s.de):`Correct answer: <b>${target}</b>`;
+  if(!ok){const p=prePart(Ut,T,bounds(target,!de));if(p){const o=q.pre&&q.pre.a!==undefined?q.pre:{a:0,s:0};q.pre={a:Math.max(p.a,o.a),s:Math.max(p.s,o.s||0)};if(q.pre.a+q.pre.s>=T.length)q.pre.s=0}}}
+ const k=(q.s||q.it).k;
+ if(ok){L.q.shift();L.done++;L.count++;if(!q.miss)L.first++;P.sc[k]=sc(k)+1;if(L.mode==='mist')delMist(k)}
+ else{L.hearts--;q.miss=true;L.q.push(L.q.shift());P.sc[k]=Math.max(0,sc(k)-1);addMist(k,q.k,q.pre)}
+ save();upd();fb(ok,html,hear)}
+
+function fb(ok,html,hear){answered=true;isReady=false;tone(ok);$('#Q').classList.add('lock');
+ bar.className='bar '+(ok?'ok':'bad');
+ bar.innerHTML=`<div class="wrap barin">${hear?spk(hear):''}<div class="msg" role="status"><b>${ok?pick(PRAISE):'Not quite'}</b>${html?`<p>${html}</p>`:''}</div><button class="btn ${ok?'g':'r'}" id="cont">Continue</button></div>`;
+ const c=$('#cont');c.onclick=cont;c.focus({preventScroll:true})}
+function cont(){if(!L)return;if(L.hearts<=0)return fail();next()}
+function endScreen(){answered=false;bar.className='bar hide';const Q=$('#Q');Q.classList.remove('lock');$('#pg').style.width='100%';$('#hp').parentNode.style.visibility='hidden';return Q}
+function partBreak(){endScreen().innerHTML=`<div class="end"><svg class="burst" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="44" fill="var(--bsoft)"/><path d="M38 61l15 15 30-32" stroke="var(--blue)" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+ <h2>Words done!</h2><p style="color:var(--mut)">Halfway there. Now use those words in sentences.</p><button class="btn wide" id="part2">Start part 2 · Sentences</button></div>`}
+function finish(){const xp=10+L.first;P.xp+=xp;let lv=L.mode==='unit'?lvl(L.ui):0;
+ if(L.mode==='unit'&&L.stage===lv&&lv<4){P.cr[L.ui]=lv+1;lv++}
+ const t=fmt(new Date());if(!P.days.includes(t))P.days.push(t);save();tone(true);
+ const acc=Math.round(100*L.first/Math.max(1,L.count)),unit=L.mode==='unit',more=unit&&lv<4,left=mist(L.ch).length;
+ endScreen().innerHTML=`<div class="end"><svg class="burst" viewBox="0 0 120 120" aria-hidden="true"><g fill="#ffc800" opacity=".35">${Array.from({length:12},(_,i)=>`<rect x="57" y="4" width="6" height="18" rx="3" transform="rotate(${i*30} 60 60)"/>`).join('')}</g><path d="M60 22l11 23 25 3-18 17 5 25-23-12-23 12 5-25-18-17 25-3z" fill="#ffc800" stroke="#e8a700" stroke-width="3" stroke-linejoin="round"/></svg>
+ <h2>${acc>=90?'Ausgezeichnet!':acc>=70?'Gut gemacht!':'Lesson complete!'}</h2><p style="color:var(--mut)">${unit?`${U[L.ui].t}: ${lv*25}% done${lv>=4?' · circle complete!':''}`:left?`${left} still to fix. Come back to the red circle later.`:'All mistakes fixed!'}</p>
+ <div class="tiles"><div><small>XP</small><b>+${xp}</b></div><div><small>First try</small><b>${acc}%</b></div><div><small>Streak</small><b>${streak()}</b></div></div>
+ ${more?`<button class="btn wide" id="nextl">Next: ${STAGES[lv][0]} (${STAGES[lv][1]})</button>`:''}
+ <button class="btn ${more?'alt':''} wide" id="home">Back to the path</button></div>`}
+function fail(){endScreen().innerHTML=`<div class="end"><svg class="burst" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8.5-5.4-8.5-11.2A4.7 4.7 0 0 1 12 7a4.7 4.7 0 0 1 8.5 2.8C20.5 15.6 12 21 12 21z" fill="var(--line)"/></svg>
+ <h2>Out of hearts</h2><p style="color:var(--mut)">No problem: mistakes are how your brain learns.${L.mode==='unit'&&L.part===1?' Your words part is safe, so only the sentences start again.':''}</p>
+ <button class="btn wide" id="${L.mode==='mist'?'again':'retry'}">Try again</button><button class="btn alt wide" id="home">Back to the path</button></div>`}
+
+addEventListener('keydown',e=>{if(!L||!L.q)return;const inInput=document.activeElement&&document.activeElement.tagName==='INPUT';
+ if(e.key==='Enter'){if(answered&&$('#cont')){e.preventDefault();cont()}else if(isReady){e.preventDefault();check()}return}
+ if(!answered&&!inInput&&/^[1-4]$/.test(e.key)){const b=app.querySelector(`.opts .opt[data-i="${e.key-1}"]`);if(b)b.click()}});
+
+home();
+startSync();
+
+if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+}
+</script>
+</body></html>
