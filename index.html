@@ -6,6 +6,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="German"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script src="config.js"></script>
+<script src="audio/list.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
@@ -187,6 +188,11 @@ footer p{flex:1 1 100%;margin:0 0 4px}
 .gcard{width:min(100%,400px);text-align:center;background:var(--bg);border-radius:24px;padding:22px 20px 18px;box-shadow:0 10px 30px rgb(0 0 0/.08)}
 .gcard h1{font-size:clamp(28px,7vw,36px);font-weight:900;margin-top:4px}.gsub{color:var(--mut);margin:8px 0 14px}.gsub.small{font-size:14px;margin:12px 0 0}
 .gcard .btn{margin-top:14px}.gmsg{min-height:1.5em;margin:10px 0 0;color:var(--badd);font-size:15px}
+.revcard{display:flex;align-items:center;gap:14px;width:100%;margin:22px 0 0;padding:14px 16px;border:2px solid #7c4dff;border-bottom-width:5px;border-radius:18px;background:light-dark(#efe9ff,#2a2145);text-align:left}
+.revcard b{display:block;font-size:18px}.revcard small{display:block;color:var(--mut);font-size:14px}
+.revcard.done{border-color:var(--line);border-bottom-width:2px;background:var(--card)}
+.rvic{flex:none;width:46px;height:46px;border-radius:50%;background:#7c4dff;display:grid;place-items:center}.rvic svg{width:24px;height:24px}.rvic.ok{background:var(--ok)}
+.part.rv{background:light-dark(#efe9ff,#2a2145);color:#5b2fd6}
 .hint{background:var(--oksoft);border-radius:12px;padding:8px 14px;font-size:15px;margin:-8px 0 16px}
 </style>
 
@@ -380,14 +386,27 @@ const app=$('#app'),bar=$('#bar');
 /* ---------- saved progress (same storage as before, upgraded in place) ---------- */
 const KEY='wsda-v2';let P=null;
 try{P=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-P=Object.assign({xp:0,cr:{},days:[],mx:{},sc:{},all:false,snd:true,pron:true,lis:false,voice:'',chap:0},P||{});
+P=Object.assign({xp:0,cr:{},days:[],mx:{},sc:{},rv:{},rec:true,all:false,snd:true,pron:true,lis:false,voice:'',chap:0},P||{});
 function legacyMist(arr){return(arr||[]).map(k=>({k,kd:/^[us]/.test(k)?'bde':'mcen'}))}
 if(Array.isArray(P.mi)){P.mx[0]=(P.mx[0]||[]).concat(legacyMist(P.mi));delete P.mi}
 function store(){try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}}
 function save(){P.t=Date.now();store();queueSync()}
+/* ---------- spaced review: a word comes back 1, 3, 7, 14 days after getting it right ---------- */
+const fmt=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const INT=[1,3,7,14,30];
+const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return fmt(d)};
+const hashN=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0};
+function review(k,ok){if(!byK[k])return;const r=P.rv[k],a=Date.now(),today=fmt(new Date());
+ if(!ok){P.rv[k]={l:0,d:addDays(1),a};return}
+ if(!r)P.rv[k]={l:0,d:addDays(INT[0]),a};
+ else if(r.d<=today){const l=Math.min(r.l+1,4);P.rv[k]={l,d:addDays(INT[l]),a}}}
+const dueList=()=>{const t=fmt(new Date());return Object.entries(P.rv).filter(([k,r])=>byK[k]&&r.d<=t).sort((a,b)=>a[1].d<b[1].d?-1:a[1].d>b[1].d?1:a[1].l-b[1].l).map(e=>e[0])};
+const nextDue=()=>{const t=fmt(new Date());const ds=Object.values(P.rv).map(r=>r.d).filter(d=>d>t).sort();if(!ds.length)return null;return{d:ds[0],n:ds.filter(x=>x===ds[0]).length}};
+function seedRv(){for(const k in P.sc){if(P.sc[k]>0&&byK[k]&&!P.rv[k])P.rv[k]={l:Math.min(2,Math.floor(P.sc[k]/2)),d:addDays(1+hashN(k)%14),a:0}}}
+seedRv();
 store();
 /* ---------- account sync: progress follows the signed-in Claude account to any computer ---------- */
-const LOCAL_ONLY=['voice','pron','lis','snd'];const GATE=!!(window.SUPA&&window.SUPA.url&&window.SUPA.key);
+const LOCAL_ONLY=['voice','pron','lis','snd','rec'];const GATE=!!(window.SUPA&&window.SUPA.url&&window.SUPA.key);
 let REF=null,SB=null,SBUSER=null,SYNCOK='Saved to your Claude account. Open the same link on another computer to carry on.',SYNC='',syncTimer=null,writing=false,again=false;
 function cloudCopy(){const d={};for(const k in P)if(!LOCAL_ONLY.includes(k))d[k]=P[k];return d}
 function setSync(t){SYNC=t;const e=document.getElementById('syncmsg');if(e)e.textContent=t;const d=document.getElementById('syncdot');if(d)d.hidden=!REF}
@@ -401,6 +420,8 @@ function applyCloud(c){const newer=(c.t||0)>(P.t||0);
  P.days=[...new Set(P.days.concat(Array.isArray(c.days)?c.days:[]))];
  for(const k in c.sc||{})P.sc[k]=Math.max(sc(k),+c.sc[k]||0);
  if(newer){P.mx=c.mx||{};P.all=!!c.all}
+ for(const k in c.rv||{}){const x=c.rv[k];if(x&&(!P.rv[k]||(x.a||0)>(P.rv[k].a||0)))P.rv[k]=x}
+ seedRv();
  P.t=Math.max(P.t||0,c.t||0);store()}
 /* Supabase (website version): used when config.js holds a project URL and key */
 async function startSupabase(){const c=window.SUPA;if(!c||!c.url||!c.key)return false;
@@ -430,7 +451,6 @@ async function startSync(){
   REF=ref;await pushCloud();
   if(!L)home(true)}
  catch(e){setSync('Account saving is not available right now. Progress is saved on this computer.')}}
-const fmt=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 function streak(){const s=new Set(P.days),d=new Date();let n=0;if(!s.has(fmt(d)))d.setDate(d.getDate()-1);while(s.has(fmt(d))){n++;d.setDate(d.getDate()-1)}return n}
 const sc=k=>P.sc[k]||0;
 const mist=c=>P.mx[c]||(P.mx[c]=[]);
@@ -442,15 +462,24 @@ function mergeIn(o){if(!o||typeof o!=='object'||typeof o.cr!=='object')throw new
  P.days=[...new Set(P.days.concat(Array.isArray(o.days)?o.days:[]))];
  for(const k in o.sc||{})P.sc[k]=Math.max(sc(k),+o.sc[k]||0);
  const mx=Object.assign({},o.mx||{});if(Array.isArray(o.mi))mx[0]=(mx[0]||[]).concat(legacyMist(o.mi));
- for(const c in mx)(mx[c]||[]).forEach(e=>{if(e&&byK[e.k]&&!mist(c).some(x=>x.k===e.k))mist(c).push(e)});save()}
+ for(const c in mx)(mx[c]||[]).forEach(e=>{if(e&&byK[e.k]&&!mist(c).some(x=>x.k===e.k))mist(c).push(e)});
+ for(const k in o.rv||{}){const x=o.rv[k];if(x&&(!P.rv[k]||(x.a||0)>(P.rv[k].a||0)))P.rv[k]=x}seedRv();save()}
 
 /* ---------- voice ---------- */
 const TTS='speechSynthesis' in window;let VO=[];
 function vscore(v){const n=v.name;let s=0;if(/natural|neural/i.test(n))s+=60;if(/online/i.test(n))s+=25;if(/google/i.test(n))s+=45;if(/premium|enhanced|siri/i.test(n))s+=35;if(/^de[-_]de/i.test(v.lang))s+=10;if(/anna|petra|helena|katja|marlene|vicki|seraphina|amala/i.test(n))s+=8;if(/compact|eloquence|espeak|grandma|grandpa|rocko|shelley|flo|reed|sandy|eddy/i.test(n))s-=50;return s}
 function loadVoices(){if(!TTS)return;try{VO=speechSynthesis.getVoices().filter(v=>/^de([-_]|$)/i.test(v.lang)).sort((a,b)=>vscore(b)-vscore(a))}catch(e){VO=[]}}
 const voice=()=>VO.find(v=>v.name===P.voice)||VO[0];
-const canSay=()=>TTS&&VO.length>0&&P.pron;
-function say(t,slow){if(!TTS||!VO.length)return;try{const v=voice(),u=new SpeechSynthesisUtterance(t.replace(/\s*…\s*/g,' '));u.voice=v;u.lang=v.lang;u.rate=slow?.6:.85;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+const REC=window.AUDIO_SET?new Set(window.AUDIO_SET):null;
+const sayKey=t=>t.replace(/\s*…\s*/g,' ').replace(/\s+/g,' ').trim();
+const recOK=()=>!!REC&&P.rec;
+const recHas=t=>recOK()&&REC.has(hashN(sayKey(t)).toString(36));
+const canSay=()=>P.pron&&(recOK()||(TTS&&VO.length>0));
+let AUD=null;
+function playRec(t,slow){try{if(AUD)AUD.pause();AUD=new Audio('audio/'+hashN(sayKey(t)).toString(36)+'.mp3');AUD.playbackRate=slow?.7:1;
+ const p=AUD.play();if(p&&p.catch)p.catch(()=>sayTTS(t,slow))}catch(e){sayTTS(t,slow)}}
+function say(t,slow){if(recHas(t))playRec(t,slow);else sayTTS(t,slow)}
+function sayTTS(t,slow){if(!TTS||!VO.length)return;try{const v=voice(),u=new SpeechSynthesisUtterance(t.replace(/\s*…\s*/g,' '));u.voice=v;u.lang=v.lang;u.rate=slow?.6:.85;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 const spk=(t,cls='')=>canSay()?`<button class="spk ${cls}" data-say="${esc(t)}" aria-label="Hear it">${I.spk}</button>`:'';
 loadVoices();
 if(TTS){try{speechSynthesis.onvoiceschanged=()=>{const b=VO.length;loadVoices();if(!L&&VO.length!==b&&(!GATE||SBUSER))home(true)}}catch(e){}}
@@ -478,6 +507,10 @@ function sentPart(ui,st){
  const gapQs=g.slice(0,mix[0]).map(s=>({k:'gap',s})),rest=shuf(g.slice(mix[0]).concat(ng));
  const nb=mix[1]+(mix[0]-gapQs.length);
  return gapQs.concat(rest.slice(0,nb).map(s=>({k:'ben',s})),rest.slice(nb).map(s=>({k:'bde',s})))}
+function revPart(){return dueList().slice(0,15).map(k=>{const x=byK[k],l=P.rv[k].l;
+ if(isSent(x))return{k:l<=1?'ben':'bde',s:x,rv:1};
+ let kd=l<=1?'mcen':'type';if(kd==='type'&&x.n)kd='mcen';return{k:kd,it:x,rv:1}})}
+function startRev(){if(!dueList().length){home();return}L={mode:'rev',ui:-1,ch:P.chap||0,stage:0,first:0,count:0};shell();beginPart(0)}
 function mistPart(c){return mist(c).slice(0,12).map(e=>{const x=byK[e.k];if(!x)return null;
  if(isSent(x)){let k=['bde','ben','gap'].includes(e.kd)?e.kd:'bde';if(k==='gap'&&!gapItem(x))k='bde';return{k,s:x,pre:e.pre}}
  let k=['mcde','mcen','type','listen'].includes(e.kd)?e.kd:'mcen';if(k==='type'&&x.n)k='mcen';if(k==='listen'&&!listenOn())k='mcen';return{k,it:x,pre:e.pre}}).filter(Boolean)}
@@ -493,7 +526,7 @@ function home(keep){const c=P.chap||0,ids=chUnits(c),nm=mist(c).length;
  app.innerHTML=`<div class="top"><div class="wrap topin"><span class="stat" title="Day streak">${I.flame}${streak()}</span><span class="stat" title="Total XP">${I.star}${P.xp} XP</span><span class="cloud" id="syncdot" title="Saved to your Claude account" ${REF?'':'hidden'}>${I.cloud}<span>Synced</span></span><button class="ghost menub" id="mopen" aria-label="Open menu">${I.menu}<span>Menu</span></button></div></div>
  <section class="hero"><div class="wrap"><div class="tabs">${CH.map((h,i)=>`<button class="tab ${i===c?'on':''}" data-ch="${i}"><b>${h.t}</b><small>${h.sb} · ${chPct(i)}%</small></button>`).join('')}</div>
  ${HERO[c]}<h1>${CH[c].title}</h1><p>${CH[c].sub} Every circle has 4 lessons, each with a words part and a sentences part.</p></div></section>
- <div class="wrap"><ol class="path">${ids.map((i,j)=>{const u=U[i],lv=lvl(i),open=isOpen(i),pct=lv*25,x=[0,46,64,46,0,-46,-64,-46][j%8];
+ <div class="wrap">${revCard()}<ol class="path">${ids.map((i,j)=>{const u=U[i],lv=lvl(i),open=isOpen(i),pct=lv*25,x=[0,46,64,46,0,-46,-64,-46][j%8];
   return `<li class="node" style="--x:${x}px"><div class="ringwrap"><svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="rbg" cx="50" cy="50" r="45"/><circle class="rfg" cx="50" cy="50" r="45" stroke-dasharray="${(pct*2.827).toFixed(1)} 283" transform="rotate(-90 50 50)" ${pct?'':'style="display:none"'}/></svg>
   <button class="dot ${u.test?'gold':j%2?'pink':''} ${open?'':'locked'} ${i===nextU?'next':''}" data-u="${i}" ${open?'':'disabled'} aria-label="${u.t}, ${pct}% done${open?'':', locked'}">${!open?I.lock:lv>=4?I.check:j+1}</button></div>
   <div class="lab"><b>${u.t}</b><span>${u.s}</span>${open?`<em>${lv}/4 lessons · ${pct}%</em>`:''}</div></li>`}).join('')}
@@ -502,6 +535,9 @@ function home(keep){const c=P.chap||0,ids=chUnits(c),nm=mist(c).length;
  <footer><p>Finish all 4 lessons in a circle to unlock the next one. Anything answered wrong in this chapter goes into the red "Fix my mistakes" circle until he gets it right there. Progress is saved in this browser: use Menu → Copy my progress to move it to another device.</p></footer></div>
  ${menuHTML()}`;
  if(!keep)window.scrollTo(0,0)}
+function revCard(){const n=dueList().length,nx=nextDue();
+ if(n)return `<button class="revcard" id="rev"><span class="rvic">${I.redo}</span><span><b>Daily review</b><small>${n} word${n>1?'s':''} and sentence${n>1?'s':''} due today${n>15?' · 15 per round':''}</small></span></button>`;
+ return `<div class="revcard done"><span class="rvic ok">${I.check}</span><span><b>Daily review: all caught up</b><small>${nx?`Next: ${nx.n} due ${nx.d===addDays(1)?'tomorrow':'on '+nx.d.split('-').reverse().slice(0,2).join('/')}`:'Words you learn come back after 1, 3, 7 and 14 days.'}</small></span></div>`}
 function menuHTML(){return `<div class="menu ${MENU?'open':''}" id="menu"><div class="sheet" role="dialog" aria-modal="true" aria-label="Menu"><div class="mhead"><h2>Menu</h2><button class="x" id="mclose" aria-label="Close menu">${I.x}</button></div>
  ${acctHTML()}<section><h3>Progress on other computers</h3><p class="note" id="syncmsg">${SYNC||'Checking your Claude account…'}</p>
  <p class="note">${SB?'No account, or moving progress from the old app file? Use the code below: copy it on one device, paste it on the other.':"Signed in to Claude, progress saves to your account by itself. Just open this same link on the other computer. If that computer isn't signed in, use the code below instead: copy it here, paste it there."} Both sets of progress are combined, so nothing is lost.</p>
@@ -532,6 +568,11 @@ function acctHTML(){if(!SB)return '';
  <button class="btn wide" id="login">Sign in</button><button class="btn alt wide" id="signup">Create account</button><p class="note" id="authmsg"></p></section>`}
 function setHTML(){
  const sfx=`<label class="row"><input type="checkbox" id="snd" ${P.snd?'checked':''}> Soft right/wrong sounds</label>`;
+ if(REC)return `<label class="row"><input type="checkbox" id="pron" ${P.pron?'checked':''}> Pronunciation (speaker buttons; nothing plays by itself)</label>
+ <label class="row"><input type="checkbox" id="rec" ${P.rec?'checked':''}> Use the recorded German voice (same on every device)</label>
+ <button class="ghost" data-say="Ich habe kurze braune Haare und blaue Augen.">Test voice</button>
+ <p class="note">Every word and sentence was recorded once with a natural German voice. Untick to use this device's own voice instead.</p>
+ <label class="row"><input type="checkbox" id="lis" ${P.lis?'checked':''}> Listening questions ("Tap what you hear")</label>${sfx}`;
  if(!TTS||!VO.length)return `<p class="warn">This browser has no German voice, so pronunciation is switched off instead of reading German with an English accent. Add a German voice in the device's speech settings, or open this page in Chrome or Microsoft Edge, then reload.</p>${sfx}`;
  return `<label class="row"><input type="checkbox" id="pron" ${P.pron?'checked':''}> Pronunciation (speaker buttons; nothing plays by itself)</label>
  <label class="field">German voice<select id="vsel">${VO.map((v,i)=>`<option value="${esc(v.name)}" ${v===voice()?'selected':''}>${esc(v.name)}${i===0?' (recommended)':''}</option>`).join('')}</select></label>
@@ -540,7 +581,7 @@ function setHTML(){
  <label class="row"><input type="checkbox" id="lis" ${P.lis?'checked':''}> Listening questions ("Tap what you hear")</label>${sfx}`}
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-say]');if(b)say(b.dataset.say,b.classList.contains('slow'))});
-app.addEventListener('change',e=>{const t=e.target;if(t.id==='pron')P.pron=t.checked;else if(t.id==='lis')P.lis=t.checked;else if(t.id==='snd')P.snd=t.checked;else if(t.id==='vsel'){P.voice=t.value;say('Hallo! Wie bist du?')}else return;save()});
+app.addEventListener('change',e=>{const t=e.target;if(t.id==='pron')P.pron=t.checked;else if(t.id==='lis')P.lis=t.checked;else if(t.id==='snd')P.snd=t.checked;else if(t.id==='rec')P.rec=t.checked;else if(t.id==='vsel'){P.voice=t.value;say('Hallo! Wie bist du?')}else return;save()});
 app.addEventListener('input',e=>{if(e.target.id==='inp')ready(e.target.value.trim()!=='')});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&MENU){MENU=false;$('#menu').classList.remove('open')}});
 app.addEventListener('click',e=>{
@@ -574,7 +615,8 @@ app.addEventListener('click',e=>{
   case 'part2':beginPart(1);return;
   case 'retry':beginPart(L.part,true);return;
   case 'nextl':openUnit(L.ui);return;
-  case 'again':startMist(L.ch);return}
+  case 'again':if(L.mode==='rev')startRev();else startMist(L.ch);return
+  case 'rev':startRev();return}
  if(!L||answered||!L.q)return;
  const q=L.q[0];
  if(b.classList.contains('opt')&&q.k==='match'){matchTap(b);return}
@@ -597,12 +639,12 @@ function intro(){const u=U[L.ui],Q=$('#Q'),lv=lvl(L.ui),pos=chUnits(u.ch).indexO
  <button class="btn wide" id="go">Start ${STAGES[L.stage][0].toLowerCase()}</button>`;window.scrollTo(0,0)}
 function makePart(p){const st=U[L.ui].test?Math.max(L.stage,2):L.stage;return p===0?wordPart(L.ui,st):sentPart(L.ui,st)}
 function beginLesson(){L.first=0;L.count=0;shell();beginPart(0)}
-function beginPart(p,again){if(again||p===1)shell();L.part=p;L.q=L.mode==='mist'?mistPart(L.ch):makePart(p);L.done=0;L.hearts=5;$('#hp').parentNode.style.visibility='';next()}
+function beginPart(p,again){if(again||p===1)shell();L.part=p;L.q=L.mode==='mist'?mistPart(L.ch):L.mode==='rev'?revPart():makePart(p);L.done=0;L.hearts=5;$('#hp').parentNode.style.visibility='';next()}
 function startMist(c){if(!mist(c).length){home();return}L={mode:'mist',ui:-1,ch:c,stage:0,first:0,count:0};shell();beginPart(0)}
 function upd(){const pg=$('#pg');if(pg)pg.style.width=(100*L.done/Math.max(1,L.done+L.q.length))+'%';const hp=$('#hp');if(hp)hp.textContent=L.hearts}
 function ready(b){isReady=b;const c=$('#chk');if(c)c.disabled=!b}
 function checkBar(){bar.className='bar';bar.innerHTML=`<div class="wrap barin"><span></span><button class="btn" id="chk" disabled>Check</button></div>`;$('#chk').onclick=check}
-const partTag=()=>L.mode==='mist'?'<span class="part p2">Fix my mistakes</span>':L.part===0?'<span class="part">Part 1 · Words</span>':'<span class="part p2">Part 2 · Sentences</span>';
+const partTag=()=>L.mode==='rev'?'<span class="part rv">Daily review</span>':L.mode==='mist'?'<span class="part p2">Fix my mistakes</span>':L.part===0?'<span class="part">Part 1 · Words</span>':'<span class="part p2">Part 2 · Sentences</span>';
 
 function next(){if(!L.q.length)return L.mode==='unit'&&L.part===0?partBreak():finish();
  const q=L.q[0],Q=$('#Q');answered=false;sel=null;tiles=[];ord=0;Q.classList.remove('lock');upd();checkBar();ready(false);
@@ -641,8 +683,8 @@ function matchTap(b){const q=L.q[0],side=b.dataset.side,i=+b.dataset.i;if(b.clas
  if(q.pl==null||q.pr==null)return;
  const L1=app.querySelector(`.opt[data-side="l"][data-i="${q.pl}"]`),R1=app.querySelector(`.opt[data-side="r"][data-i="${q.pr}"]`);
  if(q.l[q.pl]===q.r[q.pr]){[L1,R1].forEach(o=>{o.classList.remove('sel');o.classList.add('done');o.disabled=true});q.got.add(q.l[q.pl]);tone(true);
-  if(q.got.size===q.items.length){L.q.shift();L.done++;L.count++;if(!q.miss)L.first++;q.items.forEach(x=>P.sc[x.k]=sc(x.k)+1);save();upd();setTimeout(()=>fb(true,'All pairs matched!'),250)}}
- else{[L1,R1].forEach(o=>{o.classList.remove('sel');o.classList.add('shake');setTimeout(()=>o.classList.remove('shake'),400)});tone(false);q.miss=true;L.hearts--;addMist(q.l[q.pl].k,'mcde');save();upd();
+  if(q.got.size===q.items.length){L.q.shift();L.done++;L.count++;if(!q.miss)L.first++;q.items.forEach(x=>{P.sc[x.k]=sc(x.k)+1;if(!q.bad||!q.bad.has(x.k))review(x.k,true)});save();upd();setTimeout(()=>fb(true,'All pairs matched!'),250)}}
+ else{[L1,R1].forEach(o=>{o.classList.remove('sel');o.classList.add('shake');setTimeout(()=>o.classList.remove('shake'),400)});tone(false);q.miss=true;L.hearts--;addMist(q.l[q.pl].k,'mcde');review(q.l[q.pl].k,false);(q.bad=q.bad||new Set()).add(q.l[q.pl].k);save();upd();
   if(L.hearts<=0)setTimeout(fail,500)}
  q.pl=q.pr=null}
 
@@ -658,6 +700,7 @@ function check(){if(answered||!isReady)return;const q=L.q[0];let ok=false,html='
   html=ok?(de?clean(q.s.en):q.s.de):`Correct answer: <b>${target}</b>`;
   if(!ok){const p=prePart(Ut,T,bounds(target,!de));if(p){const o=q.pre&&q.pre.a!==undefined?q.pre:{a:0,s:0};q.pre={a:Math.max(p.a,o.a),s:Math.max(p.s,o.s||0)};if(q.pre.a+q.pre.s>=T.length)q.pre.s=0}}}
  const k=(q.s||q.it).k;
+ review(k,ok);
  if(ok){L.q.shift();L.done++;L.count++;if(!q.miss)L.first++;P.sc[k]=sc(k)+1;if(L.mode==='mist')delMist(k)}
  else{L.hearts--;q.miss=true;L.q.push(L.q.shift());P.sc[k]=Math.max(0,sc(k)-1);addMist(k,q.k,q.pre)}
  save();upd();fb(ok,html,hear)}
@@ -675,13 +718,13 @@ function finish(){const xp=10+L.first;P.xp+=xp;let lv=L.mode==='unit'?lvl(L.ui):
  const t=fmt(new Date());if(!P.days.includes(t))P.days.push(t);save();tone(true);
  const acc=Math.round(100*L.first/Math.max(1,L.count)),unit=L.mode==='unit',more=unit&&lv<4,left=mist(L.ch).length;
  endScreen().innerHTML=`<div class="end"><svg class="burst" viewBox="0 0 120 120" aria-hidden="true"><g fill="#ffc800" opacity=".35">${Array.from({length:12},(_,i)=>`<rect x="57" y="4" width="6" height="18" rx="3" transform="rotate(${i*30} 60 60)"/>`).join('')}</g><path d="M60 22l11 23 25 3-18 17 5 25-23-12-23 12 5-25-18-17 25-3z" fill="#ffc800" stroke="#e8a700" stroke-width="3" stroke-linejoin="round"/></svg>
- <h2>${acc>=90?'Ausgezeichnet!':acc>=70?'Gut gemacht!':'Lesson complete!'}</h2><p style="color:var(--mut)">${unit?`${U[L.ui].t}: ${lv*25}% done${lv>=4?' · circle complete!':''}`:left?`${left} still to fix. Come back to the red circle later.`:'All mistakes fixed!'}</p>
+ <h2>${acc>=90?'Ausgezeichnet!':acc>=70?'Gut gemacht!':'Lesson complete!'}</h2><p style="color:var(--mut)">${unit?`${U[L.ui].t}: ${lv*25}% done${lv>=4?' · circle complete!':''}`:L.mode==='rev'?(dueList().length?`${dueList().length} more due today. Come back for another round whenever you like.`:'All reviews done for today!'):left?`${left} still to fix. Come back to the red circle later.`:'All mistakes fixed!'}</p>
  <div class="tiles"><div><small>XP</small><b>+${xp}</b></div><div><small>First try</small><b>${acc}%</b></div><div><small>Streak</small><b>${streak()}</b></div></div>
- ${more?`<button class="btn wide" id="nextl">Next: ${STAGES[lv][0]} (${STAGES[lv][1]})</button>`:''}
+ ${L.mode==='rev'&&dueList().length?'<button class="btn wide" id="rev">Another review round</button>':''}${more?`<button class="btn wide" id="nextl">Next: ${STAGES[lv][0]} (${STAGES[lv][1]})</button>`:''}
  <button class="btn ${more?'alt':''} wide" id="home">Back to the path</button></div>`}
 function fail(){endScreen().innerHTML=`<div class="end"><svg class="burst" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8.5-5.4-8.5-11.2A4.7 4.7 0 0 1 12 7a4.7 4.7 0 0 1 8.5 2.8C20.5 15.6 12 21 12 21z" fill="var(--line)"/></svg>
  <h2>Out of hearts</h2><p style="color:var(--mut)">No problem: mistakes are how your brain learns.${L.mode==='unit'&&L.part===1?' Your words part is safe, so only the sentences start again.':''}</p>
- <button class="btn wide" id="${L.mode==='mist'?'again':'retry'}">Try again</button><button class="btn alt wide" id="home">Back to the path</button></div>`}
+ <button class="btn wide" id="${L.mode==='unit'?'retry':'again'}">Try again</button><button class="btn alt wide" id="home">Back to the path</button></div>`}
 
 addEventListener('keydown',e=>{if(!L||!L.q)return;const inInput=document.activeElement&&document.activeElement.tagName==='INPUT';
  if(e.key==='Enter'){if(answered&&$('#cont')){e.preventDefault();cont()}else if(isReady){e.preventDefault();check()}return}
