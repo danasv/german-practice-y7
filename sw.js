@@ -1,6 +1,6 @@
 // Offline support: the app opens without internet; updates arrive on the next launch.
 // Bump CACHE (v5 → v6 …) whenever you publish a change, so phones pick it up.
-const CACHE = 'german-practice-v5';
+const CACHE = 'german-practice-v6';
 const SHELL = [
   './',
   './index.html',

@@ -200,6 +200,41 @@
     }
     return b;
   }
+  /* Word order: words like "sometimes" can sit in more than one place and still be right.
+     English: at the start, at the end, or next to the verb ("My brother is sometimes naughty",
+     "Sometimes my brother is naughty", "My brother is naughty sometimes").
+     German: the adverb can go first if the verb comes straight after it ("Manchmal ist mein Bruder frech"). */
+  const ADV_EN = ['almost always', 'from time to time', 'sometimes', 'often', 'always', 'never', 'rarely', 'mostly', 'usually'];
+  const ADV_DE = ['fast immer', 'ab und zu', 'manchmal', 'oft', 'immer', 'meistens', 'selten', 'nie'];
+  const VERB_EN = new Set(['am', 'is', 'are', 'was', 'were', 'can', 'be', 'have', 'has', 'had', 'find', 'finds', 'found']);
+  const VERB_DE = new Set(['bin', 'bist', 'ist', 'sind', 'seid', 'war', 'hat', 'habe', 'haben', 'habt', 'hatte', 'hatten', 'kann', 'kannst', 'können', 'könnt', 'finde', 'findest', 'findet', 'finden']);
+  const findSeq = (a, b) => {
+    for (let i = 0; i + b.length <= a.length; i++) if (b.every((w, j) => a[i + j] === w)) return i;
+    return -1;
+  };
+  function altOrder(U, T, de, target) {
+    if (/,/.test(target)) return false;
+    const u = U.map(w => w.toLowerCase()),
+      t = T.map(w => w.toLowerCase());
+    if (u.length !== t.length) return false;
+    for (const ph of de ? ADV_DE : ADV_EN) {
+      const p = ph.split(' '),
+        ti = findSeq(t, p),
+        ui = findSeq(u, p);
+      if (ti < 0 || ui < 0) continue;
+      const tr = t.slice(0, ti).concat(t.slice(ti + p.length)),
+        ur = u.slice(0, ui).concat(u.slice(ui + p.length));
+      if (!de) {
+        if (tr.join(' ') !== ur.join(' ')) return false;
+        return ui === 0 || ui + p.length === u.length || VERB_EN.has(u[ui - 1]) || VERB_EN.has(u[ui + p.length]);
+      }
+      if (ui !== 0) return false;
+      const v = tr.findIndex(w => VERB_DE.has(w));
+      if (v < 1) return false;
+      return ur.join(' ') === [tr[v]].concat(tr.slice(0, v), tr.slice(v + 1)).join(' ');
+    }
+    return false;
+  }
   function prePart(Ut, T, b) {
     if (b.length < 2) return null;
     const eq = (x, y) => x.length === y.length && x.every((w, i) => w.toLowerCase() === y[i].toLowerCase());
@@ -1504,9 +1539,16 @@
         target = de ? q.s.de : clean(q.s.en),
         T = toks(target),
         Ut = placed();
-      ok = exact(Ut.join(' ')) === exact(target);
+      const same = exact(Ut.join(' ')) === exact(target);
+      ok = same || altOrder(Ut, T, de, target);
       hear = q.s.de;
-      html = ok ? (de ? clean(q.s.en) : q.s.de) : `Correct answer: <b>${target}</b>`;
+      html = !ok
+        ? `Correct answer: <b>${target}</b>`
+        : same
+          ? de
+            ? clean(q.s.en)
+            : q.s.de
+          : `Also right! Another way to say it: <b>${target}</b>`;
       if (!ok) {
         const p = prePart(Ut, T, bounds(target, !de));
         if (p) {
