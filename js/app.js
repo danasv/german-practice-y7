@@ -341,6 +341,11 @@
       .sort((a, b) => (a[1].d < b[1].d ? -1 : a[1].d > b[1].d ? 1 : a[1].l - b[1].l))
       .map(e => e[0]);
   };
+  /* Daily review is capped at 45 questions a day; anything over that waits for tomorrow. */
+  const DAILY_CAP = 45;
+  const revDone = () => (P.rvDay && P.rvDay.d === fmt(new Date()) ? P.rvDay.n : 0);
+  const revLeft = () => Math.max(0, DAILY_CAP - revDone());
+  const revToday = () => Math.min(dueList().length, revLeft());
   const nextDue = () => {
     const t = fmt(new Date());
     const ds = Object.values(P.rv)
@@ -415,6 +420,8 @@
       P.mx = c.mx || {};
       P.all = !!c.all;
     }
+    if (c.rvDay && c.rvDay.d === fmt(new Date()) && (!P.rvDay || P.rvDay.d !== c.rvDay.d || c.rvDay.n > P.rvDay.n))
+      P.rvDay = { d: c.rvDay.d, n: c.rvDay.n };
     for (const k in c.rv || {}) {
       const x = c.rv[k];
       if (x && (!P.rv[k] || (x.a || 0) > (P.rv[k].a || 0))) P.rv[k] = x;
@@ -833,7 +840,7 @@
   }
   function revPart() {
     return dueList()
-      .slice(0, 15)
+      .slice(0, Math.min(15, revLeft()))
       .map(k => {
         const x = byK[k],
           l = P.rv[k].l;
@@ -844,7 +851,7 @@
       });
   }
   function startRev() {
-    if (!dueList().length) {
+    if (!revToday()) {
       home();
       return;
     }
@@ -919,10 +926,13 @@
     if (!keep) window.scrollTo(0, 0);
   }
   function revCard() {
-    const n = dueList().length,
+    const n = revToday(),
+      done = revDone(),
       nx = nextDue();
     if (n)
-      return `<button class="revcard" id="rev"><span class="rvic">${I.redo}</span><span><b>Daily review</b><small>${n} word${n > 1 ? 's' : ''} and sentence${n > 1 ? 's' : ''} due today${n > 15 ? ' · 15 per round' : ''}</small></span></button>`;
+      return `<button class="revcard" id="rev"><span class="rvic">${I.redo}</span><span><b>Daily review</b><small>${n} to do today${done ? ` · ${done} of ${DAILY_CAP} done` : ''}${n > 15 ? ' · 15 per round' : ''}</small></span></button>`;
+    if (done >= DAILY_CAP)
+      return `<div class="revcard done"><span class="rvic ok">${I.check}</span><span><b>Daily review: done for today!</b><small>${DAILY_CAP} reviews done. Well done! The rest will wait for tomorrow.</small></span></div>`;
     return `<div class="revcard done"><span class="rvic ok">${I.check}</span><span><b>Daily review: all caught up</b><small>${nx ? `Next: ${nx.n} due ${nx.d === addDays(1) ? 'tomorrow' : 'on ' + nx.d.split('-').reverse().slice(0, 2).join('/')}` : 'Words you learn come back after 1, 3, 7 and 14 days.'}</small></span></div>`;
   }
   function menuHTML() {
@@ -1567,6 +1577,10 @@
       if (!q.miss) L.first++;
       P.sc[k] = sc(k) + 1;
       if (L.mode === 'mist') delMist(k);
+      if (L.mode === 'rev') {
+        const t = fmt(new Date());
+        P.rvDay = { d: t, n: (P.rvDay && P.rvDay.d === t ? P.rvDay.n : 0) + 1 };
+      }
     } else {
       L.hearts--;
       q.miss = true;
@@ -1625,9 +1639,9 @@
       more = unit && lv < 4,
       left = mist(L.ch).length;
     endScreen().innerHTML = `<div class="end"><svg class="burst" viewBox="0 0 120 120" aria-hidden="true"><g fill="#ffc800" opacity=".35">${Array.from({ length: 12 }, (_, i) => `<rect x="57" y="4" width="6" height="18" rx="3" transform="rotate(${i * 30} 60 60)"/>`).join('')}</g><path d="M60 22l11 23 25 3-18 17 5 25-23-12-23 12 5-25-18-17 25-3z" fill="#ffc800" stroke="#e8a700" stroke-width="3" stroke-linejoin="round"/></svg>
- <h2>${acc >= 90 ? 'Ausgezeichnet!' : acc >= 70 ? 'Gut gemacht!' : 'Lesson complete!'}</h2><p style="color:var(--mut)">${unit ? `${U[L.ui].t}: ${lv * 25}% done${lv >= 4 ? ' · circle complete!' : ''}` : L.mode === 'rev' ? (dueList().length ? `${dueList().length} more due today. Come back for another round whenever you like.` : 'All reviews done for today!') : left ? `${left} still to fix. Come back to the red circle later.` : 'All mistakes fixed!'}</p>
+ <h2>${acc >= 90 ? 'Ausgezeichnet!' : acc >= 70 ? 'Gut gemacht!' : 'Lesson complete!'}</h2><p style="color:var(--mut)">${unit ? `${U[L.ui].t}: ${lv * 25}% done${lv >= 4 ? ' · circle complete!' : ''}` : L.mode === 'rev' ? (revToday() ? `${revToday()} more to do today. Come back for another round whenever you like.` : revDone() >= DAILY_CAP ? `That's ${DAILY_CAP} reviews today. Done for today!` : 'All reviews done for today!') : left ? `${left} still to fix. Come back to the red circle later.` : 'All mistakes fixed!'}</p>
  <div class="tiles"><div><small>XP</small><b>+${xp}</b></div><div><small>First try</small><b>${acc}%</b></div><div><small>Streak</small><b>${streak()}</b></div></div>
- ${L.mode === 'rev' && dueList().length ? '<button class="btn wide" id="rev">Another review round</button>' : ''}${more ? `<button class="btn wide" id="nextl">Next: ${STAGES[lv][0]} (${STAGES[lv][1]})</button>` : ''}
+ ${L.mode === 'rev' && revToday() ? '<button class="btn wide" id="rev">Another review round</button>' : ''}${more ? `<button class="btn wide" id="nextl">Next: ${STAGES[lv][0]} (${STAGES[lv][1]})</button>` : ''}
  <button class="btn ${more ? 'alt' : ''} wide" id="home">Back to the path</button></div>`;
   }
   function fail() {
